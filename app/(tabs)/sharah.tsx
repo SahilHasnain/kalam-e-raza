@@ -1,11 +1,12 @@
 import { LangSwitcher } from "@/src/components/LangSwitcher";
 import { NastaliqText } from "@/src/components/NastaliqText";
+import { SearchBar } from "@/src/components/SearchBar";
 import { borderRadius, colors, spacing } from "@/src/constants/theme";
 import { getToc, searchSharah } from "@/src/db/database";
 import type { BlockType, SearchResult, TocEntry } from "@/src/db/types";
 import { useSQLiteContext } from "expo-sqlite";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -14,7 +15,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 
@@ -29,9 +29,10 @@ const BLOCK_LABEL: Record<BlockType, string> = {
 export default function SharahScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
+  const { q } = useLocalSearchParams<{ q?: string }>();
 
   const [toc, setToc] = useState<TocEntry[]>([]);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(q ?? "");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -132,21 +133,12 @@ export default function SharahScreen() {
 
         {/* Search bar */}
         <View style={styles.searchBar}>
-          <Text style={styles.searchIcon}>🔍</Text>
-          <TextInput
+          <SearchBar
+            variant="header"
             value={search}
             onChangeText={setSearch}
             placeholder="Search in Sharahe Kalam..."
-            placeholderTextColor={colors.mist}
-            style={styles.searchInput}
-            autoCapitalize="none"
-            autoCorrect={false}
           />
-          {search.length > 0 && (
-            <Pressable onPress={() => setSearch("")} hitSlop={8}>
-              <Text style={styles.searchClear}>✕</Text>
-            </Pressable>
-          )}
         </View>
       </LinearGradient>
 
