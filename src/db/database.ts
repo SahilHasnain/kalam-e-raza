@@ -1,4 +1,5 @@
 import type { SQLiteDatabase } from "expo-sqlite";
+import { normalizeText } from "@/src/search/normalize";
 import type { BlockRow, Book, SearchResult, SectionInfo, TocEntry } from "./types";
 
 export const DB_NAME = "sharahe-kalaame-raza.db";
@@ -78,7 +79,11 @@ export function buildFtsQuery(query: string): string {
     .trim()
     .split(/\s+/)
     .filter(Boolean)
-    .map((term) => `"${sanitizeSearchTerm(term)}"*`)
+    .map((term) => {
+      const normalized = normalizeText(term);
+      return normalized ? `"${sanitizeSearchTerm(normalized)}"*` : "";
+    })
+    .filter(Boolean)
     .join(" ");
 }
 

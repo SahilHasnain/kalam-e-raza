@@ -13,7 +13,7 @@ import { useRecent } from "@/src/contexts/RecentContext";
 
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import YoutubePlayer from "react-native-youtube-iframe";
 
@@ -24,7 +24,11 @@ const CATEGORY_LABELS: Record<KalamCategory, string> = {
 };
 
 export default function KalamDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, verse, matches } = useLocalSearchParams<{
+    id: string;
+    verse?: string;
+    matches?: string;
+  }>();
   const router = useRouter();
   const { lang } = useLang();
   const { title, verses: getVerses, poetName, isRtl } = useKalamText();
@@ -39,8 +43,31 @@ export default function KalamDetailScreen() {
   const [reportNote, setReportNote] = useState("");
   const [reportSent, setReportSent] = useState(false);
   const { recordRecent } = useRecent();
+  const scrollRef = useRef<ScrollView>(null);
+  const versesContainerY = useRef(0);
+  const sherOffsets = useRef<Record<number, number>>({});
 
   const kalam = kalams.find((k) => k.id === id);
+  const activeSher = verse !== undefined ? Number(verse) : null;
+  const matchedShers = useMemo(
+    () =>
+      matches
+        ? matches
+            .split(",")
+            .map(Number)
+            .filter((value) => Number.isFinite(value) && value >= 0)
+        : [],
+    [matches],
+  );
+
+  useEffect(() => {
+    if (activeSher === null || !kalam) return;
+    const timer = setTimeout(() => {
+      const y = versesContainerY.current + (sherOffsets.current[activeSher] ?? 0) - 120;
+      scrollRef.current?.scrollTo({ y: Math.max(0, y), animated: true });
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [activeSher, kalam, lang, id]);
 
   useEffect(() => {
     if (kalam) recordRecent(kalam.id);
@@ -64,6 +91,13 @@ export default function KalamDetailScreen() {
   const sharahSectionId = getSharahSectionId(kalam.id);
   const categories: KalamCategory[] = ["naat", "manqabat", "salaam"];
 
+  const stepMatch = (delta: number) => {
+    if (matchedShers.length === 0) return;
+    const current = matchedShers.indexOf(activeSher ?? -1);
+    const next = (current + delta + matchedShers.length) % matchedShers.length;
+    router.setParams({ verse: String(matchedShers[next]) });
+  };
+
   return (
     <View style={styles.container}>
       {/* Gradient Background */}
@@ -84,6 +118,7 @@ export default function KalamDetailScreen() {
 
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
@@ -165,10 +200,34 @@ export default function KalamDetailScreen() {
           )}
         </View>
 
+        {matchedShers.length > 1 ? (
+          <View style={styles.matchNav}>
+            <Pressable onPress={() => stepMatch(-1)} hitSlop={8} accessibilityRole="button">
+              <Text style={styles.matchNavText}>‹ Match</Text>
+            </Pressable>
+            <Text style={styles.matchNavCount}>
+              {Math.max(1, matchedShers.indexOf(activeSher ?? -1) + 1)} / {matchedShers.length}
+            </Text>
+            <Pressable onPress={() => stepMatch(1)} hitSlop={8} accessibilityRole="button">
+              <Text style={styles.matchNavText}>Match ›</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
         {/* Verses with Premium Design */}
-        <View style={styles.versesContainer}>
+        <View
+          style={styles.versesContainer}
+          onLayout={(event) => {
+            versesContainerY.current = event.nativeEvent.layout.y;
+          }}
+        >
           {shes.map((sher, si) => (
-            <View key={si}>
+            <View
+              key={si}
+              onLayout={(event) => {
+                sherOffsets.current[si] = event.nativeEvent.layout.y;
+              }}
+            >
               {si > 0 && (
                 <View style={styles.verseDivider}>
                   <View style={styles.verseDividerLine} />
@@ -177,7 +236,7 @@ export default function KalamDetailScreen() {
                 </View>
               )}
 
-              <View style={styles.verseCard}>
+              <View style={[styles.verseCard, activeSher === si && styles.verseCardActive]}>
                 <View style={styles.verseContent}>
                   <NastaliqText style={[styles.verseText, textIsRtl && { writingDirection: "rtl" }]}>
                     {sher.m1}
@@ -495,6 +554,26 @@ const styles = StyleSheet.create({
   titleFavHeartFilled: {
     color: colors.favorite,
   },
+  matchNav: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.lg,
+    marginBottom: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderRadius: borderRadius.full,
+    borderWidth: 1,
+    borderColor: "rgba(201, 168, 76, 0.35)",
+  },
+  matchNavText: {
+    color: colors.goldLight,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  matchNavCount: {
+    color: colors.mist,
+    fontSize: 12,
+  },
   versesContainer: {
     marginBottom: spacing.lg,
   },
@@ -525,6 +604,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(201, 168, 76, 0.2)",
     position: "relative",
+  },
+  verseCardActive: {
+    borderColor: colors.gold,
+    backgroundColor: "rgba(201, 168, 76, 0.22)",
   },
 
   verseContent: {
