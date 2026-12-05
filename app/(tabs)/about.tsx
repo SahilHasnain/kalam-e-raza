@@ -1,4 +1,4 @@
-import { View, Text, ScrollView } from "react-native";
+import { View, Text, ScrollView, Pressable, Share, Linking, Platform, Alert } from "react-native";
 import { colors, spacing, borderRadius, fontSize } from "@/src/constants/theme";
 import { LangSwitcher } from "@/src/components/LangSwitcher";
 import { useLang } from "@/src/contexts/LangContext";
@@ -6,6 +6,24 @@ import { t } from "@/src/constants/translations";
 
 export default function AboutScreen() {
   const { lang } = useLang();
+
+  const shareApp = async () => {
+    await Share.share({
+      title: "Kalam-e-Raza",
+      message: "Explore the poetry of Imam Ahmed Raza Khan with the Kalam-e-Raza app: https://play.google.com/store/apps/details?id=com.kalameraza",
+    });
+  };
+
+  const rateApp = async () => {
+    const url = Platform.OS === "ios"
+      ? "https://apps.apple.com/search?term=Kalam%20e%20Raza"
+      : "https://play.google.com/store/apps/details?id=com.kalameraza";
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert("Unable to open store", "Please try again later.");
+    }
+  };
 
   return (
     <ScrollView
@@ -76,6 +94,23 @@ export default function AboutScreen() {
         <Text style={{ fontSize: fontSize.base, color: colors.gray700, lineHeight: 24 }}>
           {t.aboutBio[lang]}
         </Text>
+      </View>
+
+      <View style={{ marginHorizontal: spacing.xl, marginTop: spacing["2xl"], gap: spacing.md }}>
+        <Pressable
+          onPress={shareApp}
+          style={{ minHeight: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, backgroundColor: colors.primary, borderRadius: borderRadius.lg, paddingHorizontal: spacing.lg }}
+        >
+          <Text style={{ color: colors.goldLight, fontSize: 18 }}>↗</Text>
+          <Text style={{ color: colors.white, fontSize: fontSize.base, fontWeight: "700" }}>Share Kalam-e-Raza</Text>
+        </Pressable>
+        <Pressable
+          onPress={rateApp}
+          style={{ minHeight: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, backgroundColor: colors.surface, borderRadius: borderRadius.lg, paddingHorizontal: spacing.lg, borderWidth: 1, borderColor: colors.gold }}
+        >
+          <Text style={{ color: colors.gold, fontSize: 18 }}>★</Text>
+          <Text style={{ color: colors.primary, fontSize: fontSize.base, fontWeight: "700" }}>Rate us</Text>
+        </Pressable>
       </View>
     </ScrollView>
   );

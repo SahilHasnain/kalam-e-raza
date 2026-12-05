@@ -7,16 +7,16 @@ export const youtubeMap: YoutubeMap = {
   "andheri-raat-hai-gham-ki-ghata": ["Qn1PIDYlSzU"],
   "arsh-e-haq-hai-masnad-e-rifat-rasoolullah-ki": ["HevFOkiK-eE","_Ky1i23dgCQ"],
   "arsh-ki-aql-dang-hai-charkh-me-aasmaan-hai": ["NG07-KhNyrc"],
-  "bheeni-suhaani-subh": ["kn2-whI9XGM","n8P8gBr6WiQ","Ut3nX6bFQQg"],
+  "bheeni-suhaani-subh": ["Ut3nX6bFQQg","n8P8gBr6WiQ","kn2-whI9XGM"],
   "chamak-tujh-se-paate-hain-sab-paane-waale": ["ybYs5VqiBiA"],
   "dil-ko-un-se-khuda-juda-na-kare": ["Waocsl5crzQ"],
   "dushman-e-ahmad-pe-shiddat-kijiye": ["xmacLFAyXk8"],
   "gunahgaaron-ko-haatif-se-naweed-e-khush-ma-aali-hai": ["pKe8pEeZMOQ"],
   "hirz-e-jaan-zikr-e-shafaat-kijiye": ["grCTr0GFQAk"],
-  "imaan-e-qaal-e-mustafa-ee": ["buhBIVNpydg","YseV7gRkuzY"],
-  "kaabe-ke-badrud-duja": ["roA36ZmuQLU","fkgnPkl6dTg","0E5Zx8-oojI"],
+  "imaan-e-qaal-e-mustafa-ee": ["YseV7gRkuzY","buhBIVNpydg"],
+  "kaabe-ke-badrud-duja": ["0E5Zx8-oojI","fkgnPkl6dTg","roA36ZmuQLU"],
   "kalam-100": ["USJ5H1_JWrg","reNXToN-8Y4","HTe82KguGMY","qDmEzzPd6gE","nxnZUj8Fbag","ILODKNEtBxs","oZzxrDEeyDQ"],
-  "kis-ke-jalwe-ki-jhalak-hai": ["OXDvPHj5XYg","Iosftvwnaqc"],
+  "kis-ke-jalwe-ki-jhalak-hai": ["Iosftvwnaqc","OXDvPHj5XYg"],
   "kya-mahakte-hain-mahakne-waale": ["2BblcStqERI"],
   "lahad-me-ishq-e-rukh-e-shah-ka-daagh-le-ke-chale": ["in6e4p07gIc"],
   "momin-wo-hai-jo-un-ki-izzat-pe-mare-dil-se": ["hm2Y-jobyi0"],
@@ -24,23 +24,47 @@ export const youtubeMap: YoutubeMap = {
   "muzhdah-baad-ay-aasiyo-shafee-shah-e-abraar-hai": ["OmRA8GJ7SZA"],
   "na-arsh-e-aiman": ["OhDQtKiwdgA","ich-FwMhdNI"],
   "nabi-sarwar-e-har-rasool-o-wali-hai": ["8lu-4Dkohl0","CtNkF0AP6Yo"],
-  "nazar-ek-chaman-se-do-chaar-hai": ["eqYRotD2rPo","-sPB5_24Fo8"],
+  "nazar-ek-chaman-se-do-chaar-hai": ["-sPB5_24Fo8","eqYRotD2rPo"],
   "pesh-e-haq-muzhda-shafaat-ka-sunaate-jaa-enge": ["Ksmc46BUky4","NQxLInwjNuw"],
   "qaafile-ne-soo-e-taiba-kamar-aaraa-ee-ki": ["7B5xpgAjsf8"],
   "raah-pur-khaar-hai-kya-hona-hai": ["7a3W9BsfOHA","0UIGbyqpvSM"],
   "ronaak-e-bazm-e-jahaan-hai-aashiqaan-e-sokhta": ["R40ku52ZauI"],
-  "sab-se-awla-o-aala-hamaara-nabi": ["irHrnxsrYVs","tu9w19zSWT8"],
-  "sarwar-kahun-ke-malik-o-maula-kahun-tujhe": ["jsUOZVU4Td8","HorP24jc8GE"],
-  "shukr-e-khuda-ke-aaj-ghari-us-safar-ki-hai": ["78Sv-G4SnFc","LkgVvNxn8HE","4MLSLyDDGKY"],
+  "sab-se-awla-o-aala-hamaara-nabi": ["tu9w19zSWT8","irHrnxsrYVs"],
+  "sarwar-kahun-ke-malik-o-maula-kahun-tujhe": ["HorP24jc8GE","jsUOZVU4Td8"],
+  "shukr-e-khuda-ke-aaj-ghari-us-safar-ki-hai": ["4MLSLyDDGKY","LkgVvNxn8HE","78Sv-G4SnFc"],
   "soona-jangal-raat-andheri": ["Hqor0hW7tHI"],
-  "subh-taiba-me-huwi-batta-hai-baara-noor-ka": ["Ol5LsYWlfj8","AYAr1HJFa2k","_fSNCTTM3Qg"],
+  "subh-taiba-me-huwi-batta-hai-baara-noor-ka": ["_fSNCTTM3Qg","AYAr1HJFa2k","Ol5LsYWlfj8"],
   "sunte-hain-ke-mahshar-me": ["u4fB11mP6KY"],
   "utha-do-parda-dikha-do-chehra": ["eyfzOMQtoiY"],
-  "waah-kya-jood-o-karam": ["ApLbvZHly9M","A-eWwyYfbzU"],
+  "waah-kya-jood-o-karam": ["A-eWwyYfbzU","ApLbvZHly9M"],
   "waah-kya-martaba-ay-ghaus": ["wiX2J4d7Flg"],
-  "wo-sarwar-e-kishwar-e-risaalat": ["zJIqBAGP0Hw","rW1jtTZR_1g","_6U9MlV1ImU","r_Xpts4Ccr0","UgvrRbjQjag","arEm_EVsrLE","7S9WCSgquHI","e1reFQjwXiA","ezbFAUJ5kAc","uQ64-KuLE3E","AXubzz62VzU","_-3oR-oBclM","G2p0aNr7hQM","OZqYSU5LTrY","LearakLBR8s","6PiwdA4av60"],
+  "wo-sarwar-e-kishwar-e-risaalat": ["6PiwdA4av60"],
   "wohi-rabb-hai-jis-ne-tujh-ko-hama-tan-karam-banaaya": ["tuSN1OUUuPY"],
-  "ya-ilaahi-rahm-farma-mustafa-ke-waaste": ["9QjKe-iRAZY","zQwihKtNt8I","KV18w8IC4lc"],
-  "zameen-o-zamaan-tumhaare-liye": ["Lepqnj0tHgo","vrMpShH0xf0"],
-  "zarre-jhar-kar-teri-pezaaron-ke": ["BA-QI8nNNV0"],
+  "ya-ilaahi-rahm-farma-mustafa-ke-waaste": ["KV18w8IC4lc","zQwihKtNt8I","9QjKe-iRAZY"],
+  "zameen-o-zamaan-tumhaare-liye": ["vrMpShH0xf0","Lepqnj0tHgo"],
+  "zarre-jhar-kar-teri-pezaaron-ke": ["BA-QI8nNNV0"]
+};
+
+// Add Kalam-to-recitation video mappings here as they become available.
+export const naatRecitationMap: Record<string, string[]> = {
+  // "Lutf Unka Aam Ho Hi Jayega"
+  "kalam-1": ["GfnLWSgiJuE", "T5ORw-y_iEE"],
+  // "Inhey Jana Inhey Mana" / "Nematain Bantta Jis Samt"
+  "kalam-7": ["BFyjAEB6F44"],
+  // "Phir Ke Gali Gali Tabah"
+  "kalam-21": ["BQWWlkBVTM4"],
+  // "Lam Yati Nazeero Kafi Nazarin"
+  "kalam-3": ["QPlNpmbwnBk"],
+  // "Sachi Baat Sikhatey Ye Hain"
+  "kalam-107": ["hvo44o7iaUc", "_964hEU8rs8"],
+  // "Unki Mahek Nay Dil Ke Ghunchy"
+  "kalam-25": ["RYR-8XbUub4"],
+  // Qaseeda-e-Meraj: "Wo Sarware Kishware Risalat"
+  "wo-sarwar-e-kishwar-e-risaalat": ["83xxIfFsjGU"],
+  // "Uthado Parda"
+  "utha-do-parda-dikha-do-chehra": ["5iD9ccARU44"],
+  // "Zameen o Zaman Tumhare Liye" (two playlist performances)
+  "zameen-o-zamaan-tumhaare-liye": ["30H4GR8mfEE", "nJvbN9wadEU"],
+  // "Arsh e Haq Hai Masnad e Rifat Rasoolallah Ki"
+  "arsh-e-haq-hai-masnad-e-rifat-rasoolullah-ki": ["RPNBNFeFGG8", "ui2Z4dbnjPs", "EvAcZiI-E-s"],
 };

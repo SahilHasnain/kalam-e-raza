@@ -8,6 +8,8 @@ import { t } from "@/src/constants/translations";
 import { useLang } from "@/src/contexts/LangContext";
 import { useRecent } from "@/src/contexts/RecentContext";
 import { kalams } from "@/src/data";
+import { getSharahSectionId } from "@/src/data/sharaheKalam";
+import { naatRecitationMap, youtubeMap } from "@/src/data/youtube";
 import { useKalamText } from "@/src/hooks/useKalamText";
 import { useSearch } from "@/src/search/useSearch";
 import type { SearchScope } from "@/src/search/types";
@@ -15,7 +17,7 @@ import type { KalamCategory } from "@/src/types";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { FlatList, Image, Pressable, ScrollView, Text, View } from "react-native";
+import { FlatList, Image, Modal, Pressable, ScrollView, Text, View } from "react-native";
 
 const CATEGORY_LABELS: Record<KalamCategory | "all", string> = {
   all: "All",
@@ -30,6 +32,27 @@ const SCOPES: { key: SearchScope; label: string }[] = [
   { key: "verses", label: "Verses" },
 ];
 
+type ContentFilter = "all" | "sharah" | "recitation" | "explanation";
+const CONTENT_FILTERS: { key: ContentFilter; label: string }[] = [
+  { key: "all", label: "All content" },
+  { key: "sharah", label: "Sharah" },
+  { key: "recitation", label: "Naat Recitation" },
+  { key: "explanation", label: "Video Explanation" },
+];
+
+function matchesContentFilter(kalamId: string, filter: ContentFilter) {
+  switch (filter) {
+    case "sharah":
+      return getSharahSectionId(kalamId) !== null;
+    case "recitation":
+      return (naatRecitationMap[kalamId]?.length ?? 0) > 0;
+    case "explanation":
+      return (youtubeMap[kalamId]?.length ?? 0) > 0;
+    default:
+      return true;
+  }
+}
+
 export default function HomeScreen() {
   const router = useRouter();
   const { lang } = useLang();
@@ -39,6 +62,8 @@ export default function HomeScreen() {
   const [search, setSearch] = useState("");
   const [scope, setScope] = useState<SearchScope>("all");
   const [selectedCategory, setSelectedCategory] = useState<KalamCategory | "all">("all");
+  const [contentFilter, setContentFilter] = useState<ContentFilter>("all");
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
 
   const availableKalams = useMemo(
     () => kalams.filter((k) => availableInLang(k)),
@@ -55,20 +80,26 @@ export default function HomeScreen() {
     [availableKalams, selectedCategory],
   );
 
+  const filteredByContent = useMemo(
+    () => filtered.filter((kalam) => matchesContentFilter(kalam.id, contentFilter)),
+    [filtered, contentFilter],
+  );
+
   const filteredSearchResults = useMemo(() => {
     const allowed = (id: string) => {
       const kalam = kalams.find((item) => item.id === id);
       if (!kalam) return false;
       return (
         availableInLang(kalam) &&
-        (selectedCategory === "all" || kalam.category === selectedCategory)
+        (selectedCategory === "all" || kalam.category === selectedCategory) &&
+        matchesContentFilter(kalam.id, contentFilter)
       );
     };
     return {
       kalams: searchResults.kalams.filter((hit) => allowed(hit.id)),
       verses: searchResults.verses.filter((hit) => allowed(hit.kalamId)),
     };
-  }, [searchResults, availableInLang, selectedCategory]);
+  }, [searchResults, availableInLang, selectedCategory, contentFilter]);
 
   const hasSearchResults =
     filteredSearchResults.kalams.length > 0 || filteredSearchResults.verses.length > 0;
@@ -251,14 +282,14 @@ export default function HomeScreen() {
         )
       ) : (
         <FlatList
-          data={filtered}
+          data={filteredByContent}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{
             padding: spacing.xl,
             gap: spacing.md,
             paddingBottom: 100,
           }}
-          ListHeaderComponent={recentlyViewed.length > 0 && selectedCategory === "all" ? (
+          ListHeaderComponent={recentlyViewed.length > 0 && selectedCategory === "all" && contentFilter === "all" ? (
             <View style={{ marginBottom: spacing.lg }}>
               <NastaliqText
                 isRtl={lang === "ur"}
@@ -290,6 +321,64 @@ export default function HomeScreen() {
           )}
         />
       )}
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={contentFilter === "all"
+          ? "Filters, no content filter applied"
+          : `Filters applied: ${CONTENT_FILTERS.find(({ key }) => key === contentFilter)?.label}`}
+        onPress={() => setFilterSheetOpen(true)}
+        style={{ position: "absolute", right: spacing.lg, bottom: spacing.xl, borderRadius: borderRadius.full, elevation: 8, shadowColor: colors.black, shadowOpacity: 0.28, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } }}
+      >
+        <View>
+          <LinearGradient
+            colors={[colors.goldLight, colors.gold, "#B8872D"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{ width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "rgba(255,255,255,0.45)" }}
+          >
+            <Text style={{ color: colors.primaryDark, fontSize: 23, fontWeight: "800", lineHeight: 26 }}>☷</Text>
+            <Text style={{ color: colors.primaryDark, fontSize: 9, fontWeight: "800", letterSpacing: 0.5 }}>FILTER</Text>
+          </LinearGradient>
+          <View style={{ position: "absolute", top: -4, right: -7, minWidth: 26, height: 19, borderRadius: 10, paddingHorizontal: 5, alignItems: "center", justifyContent: "center", backgroundColor: contentFilter === "all" ? colors.surfaceRaised : colors.primaryDark, borderWidth: 1, borderColor: contentFilter === "all" ? "rgba(255,255,255,0.65)" : colors.gold }}>
+            <Text style={{ color: contentFilter === "all" ? colors.ivory : colors.goldLight, fontSize: 8, fontWeight: "800", letterSpacing: 0.3 }}>
+              {contentFilter === "all" ? "OFF" : "ON"}
+            </Text>
+          </View>
+        </View>
+      </Pressable>
+
+      <Modal
+        visible={filterSheetOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setFilterSheetOpen(false)}
+      >
+        <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.48)" }}>
+          <Pressable style={{ flex: 1 }} onPress={() => setFilterSheetOpen(false)} accessibilityLabel="Close filters" />
+          <View style={{ backgroundColor: colors.primaryDark, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing["3xl"], borderTopWidth: 1, borderColor: "rgba(201,168,76,0.35)" }}>
+            <View style={{ alignSelf: "center", width: 42, height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.28)", marginBottom: spacing.lg }} />
+            <Text style={{ color: colors.goldLight, fontSize: 19, fontWeight: "700", marginBottom: spacing.xs }}>Filter kalams</Text>
+            <Text style={{ color: "rgba(255,255,255,0.58)", fontSize: 13, marginBottom: spacing.md }}>Show kalams with</Text>
+            {CONTENT_FILTERS.map(({ key, label }) => {
+              const isSelected = contentFilter === key;
+              return (
+                <Pressable
+                  key={key}
+                  onPress={() => { setContentFilter(key); setFilterSheetOpen(false); }}
+                  style={{ minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.md, marginBottom: spacing.xs, borderRadius: borderRadius.md, backgroundColor: isSelected ? "rgba(201,168,76,0.16)" : "rgba(255,255,255,0.045)", borderWidth: 1, borderColor: isSelected ? colors.gold : "rgba(255,255,255,0.08)" }}
+                >
+                  <Text style={{ color: isSelected ? colors.goldLight : colors.ivory, fontSize: 15, fontWeight: isSelected ? "700" : "500" }}>{label}</Text>
+                  {isSelected && <Text style={{ color: colors.gold, fontSize: 18, fontWeight: "800" }}>✓</Text>}
+                </Pressable>
+              );
+            })}
+            <Pressable onPress={() => setFilterSheetOpen(false)} style={{ alignItems: "center", paddingVertical: spacing.md, marginTop: spacing.xs }}>
+              <Text style={{ color: "rgba(255,255,255,0.65)", fontSize: 14, fontWeight: "600" }}>Close</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

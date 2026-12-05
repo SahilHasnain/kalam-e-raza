@@ -8,7 +8,7 @@ import { NastaliqText } from "@/src/components/NastaliqText";
 import { queueCategoryReport } from "@/src/services/categoryReports";
 import type { KalamCategory } from "@/src/types";
 
-import { youtubeMap } from "@/src/data/youtube";
+import { naatRecitationMap, youtubeMap } from "@/src/data/youtube";
 import { useRecent } from "@/src/contexts/RecentContext";
 
 import { LinearGradient } from "expo-linear-gradient";
@@ -35,6 +35,7 @@ export default function KalamDetailScreen() {
   const { isFavorite, toggleFavorite } = useFavorites();
 
   const [videoOpen, setVideoOpen] = useState(false);
+  const [videoMode, setVideoMode] = useState<"explanation" | "recitation">("explanation");
   const [activePart, setActivePart] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
@@ -88,6 +89,8 @@ export default function KalamDetailScreen() {
   const shes = getVerses(kalam);
   const textIsRtl = isRtl(kalam);
   const videoIds = youtubeMap[kalam.id];
+  const recitationIds = naatRecitationMap[kalam.id] ?? [];
+  const activeVideoIds = videoMode === "recitation" ? recitationIds : videoIds ?? [];
   const sharahSectionId = getSharahSectionId(kalam.id);
   const categories: KalamCategory[] = ["naat", "manqabat", "salaam"];
 
@@ -132,7 +135,7 @@ export default function KalamDetailScreen() {
 
           <View style={styles.titleRow}>
             <View style={styles.titleTextArea}>
-              <NastaliqText style={[styles.title, textIsRtl && { writingDirection: "rtl" }]} numberOfLines={3}>
+              <NastaliqText style={[styles.title, textIsRtl && { writingDirection: "rtl" }]}>
                 {title(kalam)}
               </NastaliqText>
               {kalam.titleRo && lang !== "ro" && lang !== "en" && (
@@ -156,6 +159,48 @@ export default function KalamDetailScreen() {
           </View>
         </View>
 
+        {/* Sharah, explanation, and recitation modes */}
+        <View style={styles.breakerButtons}>
+          <Text style={styles.modesHeading}>Explore this Kalam</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.modePills}>
+            {sharahSectionId !== null && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push(`/sharah/${sharahSectionId}`)}
+                style={styles.modePill}
+              >
+                <Text style={styles.modePillIcon}>❦</Text>
+                <Text style={styles.modePillLabel}>Sharah</Text>
+              </Pressable>
+            )}
+
+            {videoIds && videoIds.length > 0 && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Video explanation, ${videoIds.length} part${videoIds.length > 1 ? "s" : ""}`}
+                onPress={() => { setVideoMode("explanation"); setActivePart(0); setPlaying(false); setVideoReady(false); setVideoOpen(true); }}
+                style={styles.modePill}
+              >
+                <Text style={styles.modePillIcon}>▶</Text>
+                <Text style={styles.modePillLabel}>Explanation</Text>
+                <Text style={styles.modePillCount}>{videoIds.length}</Text>
+              </Pressable>
+            )}
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={recitationIds.length ? `Naat recitation, ${recitationIds.length} videos` : "Naat recitation, coming soon"}
+              disabled={recitationIds.length === 0}
+              onPress={() => { setVideoMode("recitation"); setActivePart(0); setPlaying(false); setVideoReady(false); setVideoOpen(true); }}
+              style={[styles.modePill, recitationIds.length === 0 && styles.videoButtonDisabled]}
+            >
+              <Text style={styles.modePillIcon}>♪</Text>
+              <Text style={styles.modePillLabel}>Recitation</Text>
+              {recitationIds.length > 0 && <Text style={styles.modePillCount}>{recitationIds.length}</Text>}
+            </Pressable>
+          </ScrollView>
+        </View>
+
         <Pressable
           onPress={() => {
             setReportCategory(kalam.category ?? "naat");
@@ -166,39 +211,6 @@ export default function KalamDetailScreen() {
         >
           <Text style={styles.reportButtonText}>Report category</Text>
         </Pressable>
-
-        {/* Sharah + Video Buttons */}
-        <View style={styles.breakerButtons}>
-          {sharahSectionId !== null && (
-            <Pressable
-              onPress={() => router.push(`/sharah/${sharahSectionId}`)}
-              style={styles.sharahButton}
-            >
-              <View style={styles.sharahButtonIcon}>
-                <Text style={styles.sharahButtonGlyph}>❦</Text>
-              </View>
-              <View style={styles.sharahButtonText}>
-                <Text style={styles.sharahButtonLabel}>Read Sharah</Text>
-                <Text style={styles.sharahButtonParts} numberOfLines={1}>Sharahe Kalam-e-Raza</Text>
-              </View>
-            </Pressable>
-          )}
-
-          {videoIds && videoIds.length > 0 && (
-            <Pressable
-              onPress={() => { setActivePart(0); setPlaying(false); setVideoReady(false); setVideoOpen(true); }}
-              style={styles.videoButton}
-            >
-              <View style={styles.videoButtonIcon}>
-                <Text style={styles.videoButtonPlay}>▶</Text>
-              </View>
-              <View style={styles.videoButtonText}>
-                <Text style={styles.videoButtonLabel}>Video Explanation</Text>
-                <Text style={styles.videoButtonParts}>{videoIds.length} part{videoIds.length > 1 ? "s" : ""}</Text>
-              </View>
-            </Pressable>
-          )}
-        </View>
 
         {matchedShers.length > 1 ? (
           <View style={styles.matchNav}>
@@ -365,20 +377,22 @@ export default function KalamDetailScreen() {
           </View>
 
           {/* Parts Tabs */}
-          {videoIds.length > 1 && (
-            <View style={styles.partTabs}>
-              {videoIds.map((_, vi) => (
-                <Pressable
-                  key={vi}
-                  onPress={() => { setActivePart(vi); setPlaying(false); setVideoReady(false); }}
-                  style={[styles.partTab, activePart === vi && styles.partTabActive]}
-                >
-                  <Text style={[styles.partTabText, activePart === vi && styles.partTabTextActive]}>
-                    Part {vi + 1}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+          {activeVideoIds.length > 1 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={styles.partTabs}>
+                {activeVideoIds.map((_, vi) => (
+                  <Pressable
+                    key={vi}
+                    onPress={() => { setActivePart(vi); setPlaying(false); setVideoReady(false); }}
+                    style={[styles.partTab, activePart === vi && styles.partTabActive]}
+                  >
+                    <Text style={[styles.partTabText, activePart === vi && styles.partTabTextActive]}>
+                      {videoMode === "recitation" ? `Type ${vi + 1}` : `Part ${vi + 1}`}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </ScrollView>
           )}
 
           {/* Video Player */}
@@ -386,7 +400,7 @@ export default function KalamDetailScreen() {
             {videoOpen && (
               <YoutubePlayer
                 key={activePart}
-                videoId={videoIds[activePart]}
+                videoId={activeVideoIds[activePart]}
                 height={210}
                 play={playing}
                 onReady={() => setVideoReady(true)}
@@ -657,18 +671,15 @@ const styles = StyleSheet.create({
   },
   reportButton: {
     alignSelf: "center",
-    marginTop: spacing.md,
-    marginBottom: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: borderRadius.full,
-    borderWidth: 1,
-    borderColor: "rgba(201, 168, 76, 0.35)",
+    marginTop: spacing.xs,
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
   },
   reportButtonText: {
-    color: colors.goldLight,
-    fontSize: 12,
-    fontWeight: "600",
+    color: "rgba(240,217,138,0.72)",
+    fontSize: 11,
+    fontWeight: "500",
   },
   reportBackdrop: {
     flex: 1,
@@ -776,83 +787,54 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   breakerButtons: {
-    flexDirection: "row",
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.xs,
   },
-  sharahButton: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(201, 168, 76, 0.12)",
-    borderRadius: borderRadius.lg,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.md,
-    borderWidth: 1,
-    borderColor: "rgba(201, 168, 76, 0.25)",
-  },
-  sharahButtonIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "rgba(201, 168, 76, 0.2)",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: spacing.sm,
-  },
-  sharahButtonGlyph: {
-    fontSize: 14,
-    color: colors.gold,
-  },
-  sharahButtonText: {
-    flex: 1,
-  },
-  sharahButtonLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: colors.goldLight,
-  },
-  sharahButtonParts: {
-    fontSize: 11,
-    color: "rgba(201, 168, 76, 0.6)",
-    marginTop: 1,
-  },
-  videoButton: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(201, 168, 76, 0.12)",
-    borderRadius: borderRadius.lg,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.md,
-    borderWidth: 1,
-    borderColor: "rgba(201, 168, 76, 0.25)",
-  },
-  videoButtonIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "rgba(201, 168, 76, 0.2)",
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: spacing.sm,
-  },
-  videoButtonPlay: {
+  modesHeading: {
+    color: "rgba(255,255,255,0.72)",
     fontSize: 12,
+    fontWeight: "700",
+    marginBottom: spacing.sm,
+    marginLeft: spacing.xs,
+  },
+  modePills: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.xs,
+    paddingBottom: spacing.xs,
+  },
+  modePill: {
+    minHeight: 42,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    backgroundColor: "rgba(201, 168, 76, 0.11)",
+    borderRadius: borderRadius.full,
+    paddingHorizontal: spacing.md,
+    borderWidth: 1,
+    borderColor: "rgba(201, 168, 76, 0.25)",
+  },
+  modePillIcon: {
+    fontSize: 13,
     color: colors.gold,
   },
-  videoButtonText: {
-    flex: 1,
-  },
-  videoButtonLabel: {
-    fontSize: 13,
+  modePillLabel: {
+    fontSize: 12,
     fontWeight: "600",
     color: colors.goldLight,
   },
-  videoButtonParts: {
-    fontSize: 11,
-    color: "rgba(201, 168, 76, 0.6)",
-    marginTop: 1,
+  videoButtonDisabled: {
+    opacity: 0.55,
+  },
+  modePillCount: {
+    minWidth: 18,
+    height: 18,
+    overflow: "hidden",
+    textAlign: "center",
+    textAlignVertical: "center",
+    borderRadius: 9,
+    backgroundColor: "rgba(201, 168, 76, 0.22)",
+    color: colors.goldLight,
+    fontSize: 10,
+    fontWeight: "700",
   },
   sheetBackdrop: {
     flex: 1,
