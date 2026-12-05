@@ -51,7 +51,7 @@ const RO_TO_EN: Record<string, string | null> = {
   "subh-taiba-me-huwi-batta-hai-baara-noor-ka": "at-the-break-of-dawn-in-madina-distributed-are-alms-of-light",
   "sunte-hain-ke-mahshar-me": "we-are-hearing-that-on-the-day-of-reckoning",
   "utha-do-parda-dikha-do-chehra": "please-raise-your-veil-and-reveal-your-sacred-face",
-  "wo-sarwar-e-kishwar-e-risaalat": null,
+  "wo-sarwar-e-kishwar-e-risaalat": "wo-sarwar-e-kishwar-e-risaalat",
   "wohi-rabb-hai-jis-ne-tujh-ko-hama-tan-karam-banaaya": "wohi-rabb-hai-jis-ne-tujh-ko-hama-tan-karam-banaaya",
   "ya-ilaahi-rahm-farma-mustafa-ke-waaste": "for-the-sake-of-mustafa-your-chosen-nabi",
   "zameen-o-zamaan-tumhaare-liye": "zameen-o-zamaan-tumhaare-liye",
@@ -74,7 +74,7 @@ function keyToUniversal(oldKey: string): string | null {
   }
   if (oldKey.startsWith("ur-")) return oldKey.slice(3);
   if (oldKey.startsWith("hn-")) return oldKey.slice(3);
-  return null;
+  return oldKey;
 }
 
 // ── Build list of merged slugs from actual files ──
@@ -106,58 +106,58 @@ for (const [oldKey, videoIds] of Object.entries(ytEntries)) {
     continue;
   }
   if (!newYt[univ]) newYt[univ] = new Set();
-  for (const vid of videoIds) newYt[univ].add(vid);
+  const videosToKeep = univ === "wo-sarwar-e-kishwar-e-risaalat" ? videoIds.slice(-1) : videoIds;
+  for (const vid of videosToKeep) newYt[univ].add(vid);
 }
 
-// ── Write new youtube.ts ──
-function sortVids(a: string, b: string) {
-  // Sort by length then alphabetically for deterministic output
-  return a.length - b.length || a.localeCompare(b);
+async function getPartNumber(videoId: string): Promise<number | null> {
+  try {
+    const response = await fetch(
+      `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`,
+    );
+    if (!response.ok) return null;
+    const { title } = (await response.json()) as { title?: string };
+    const match = title?.match(/\b(?:p|part)\s*[-_.:#]?\s*0*(\d+)\b/i);
+    return match ? Number(match[1]) : null;
+  } catch {
+    return null;
+  }
 }
 
-const sortedYtKeys = Object.keys(newYt).sort();
-const ytLines = sortedYtKeys
-  .map((key) => {
-    const vids = [...newYt[key]].sort(sortVids);
-    const arr = vids.map((v) => `"${v}"`).join(",");
-    return `  "${key}": [${arr}]`;
-  })
-  .join(",\n");
+async function main() {
+  const sortedYtKeys = Object.keys(newYt).sort();
+  const ytLines = await Promise.all(
+    sortedYtKeys.map(async (key) => {
+      const vids = [...newYt[key]];
+      if (vids.length > 1) {
+        const partNumbers = await Promise.all(vids.map(getPartNumber));
+        if (partNumbers.every((part): part is number => part !== null) && new Set(partNumbers).size === vids.length) {
+          vids.splice(0, vids.length, ...vids.map((videoId, index) => ({ videoId, part: partNumbers[index] }))
+            .sort((a, b) => a.part - b.part)
+            .map(({ videoId }) => videoId));
+        } else if (partNumbers.some((part) => part !== null)) {
+          console.warn(`Could not order every video for ${key} by title; keeping existing order.`);
+        }
+      }
+      const arr = vids.map((v) => `"${v}"`).join(",");
+      return `  "${key}": [${arr}]`;
+    }),
+  );
 
-const newYtContent = [
-  'import type { YoutubeMap } from "@/src/types";',
-  "",
-  "export const youtubeMap: YoutubeMap = {",
-  ytLines,
-  "};",
-  "",
-].join("\n");
+  const newYtContent = [
+    'import type { YoutubeMap } from "@/src/types";',
+    "",
+    "export const youtubeMap: YoutubeMap = {",
+    ytLines.join(",\n"),
+    "};",
+    "",
+  ].join("\n");
 
-fs.writeFileSync(OLD_YOUTUBE, newYtContent);
-console.log(`Wrote ${sortedYtKeys.length} universal entries to ${OLD_YOUTUBE}`);
+  fs.writeFileSync(OLD_YOUTUBE, newYtContent);
+  console.log(`Wrote ${sortedYtKeys.length} universal entries to ${OLD_YOUTUBE}`);
+}
 
-// ── Write new index.ts ──
-const imports = mergedSlugs.map((slug) => {
-  const varName = slug.replace(/[^a-zA-Z0-9_]/g, "_").replace(/^(\d)/, "_$1");
-  return `import ${varName} from "@/src/data/merged/${slug}";`;
-});
+void main();
 
-const kalamArray = mergedSlugs.map((slug) => {
-  const varName = slug.replace(/[^a-zA-Z0-9_]/g, "_").replace(/^(\d)/, "_$1");
-  return `  ${varName}`;
-});
-
-const newIndexContent = [
-  'import type { Kalam } from "@/src/types";',
-  "",
-  imports.join("\n"),
-  "",
-  "export const kalams: Kalam[] = [",
-  kalamArray.join(",\n"),
-  "];",
-  "",
-  "",
-].join("\n");
-
-fs.writeFileSync(OLD_INDEX, newIndexContent);
-console.log(`Wrote ${mergedSlugs.length} imports to ${OLD_INDEX}`);
+// This utility only rebuilds YouTube mappings. Do not rewrite index.ts, which
+// contains curated category metadata.
