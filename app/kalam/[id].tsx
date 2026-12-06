@@ -15,6 +15,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import YoutubePlayer from "react-native-youtube-iframe";
 
 const CATEGORY_LABELS: Record<KalamCategory, string> = {
@@ -24,6 +25,7 @@ const CATEGORY_LABELS: Record<KalamCategory, string> = {
 };
 
 export default function KalamDetailScreen() {
+  const insets = useSafeAreaInsets();
   const { id, verse, matches } = useLocalSearchParams<{
     id: string;
     verse?: string;
@@ -122,7 +124,7 @@ export default function KalamDetailScreen() {
 
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 104 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
       >
         {/* Title Section with Ornamental Design */}
@@ -157,48 +159,6 @@ export default function KalamDetailScreen() {
             <View style={styles.ornamentDiamond} />
             <View style={styles.ornamentLine} />
           </View>
-        </View>
-
-        {/* Sharah, explanation, and recitation modes */}
-        <View style={styles.breakerButtons}>
-          <Text style={styles.modesHeading}>Explore this Kalam</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.modePills}>
-            {sharahSectionId !== null && (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push(`/sharah/${sharahSectionId}`)}
-                style={styles.modePill}
-              >
-                <Text style={styles.modePillIcon}>❦</Text>
-                <Text style={styles.modePillLabel}>Sharah</Text>
-              </Pressable>
-            )}
-
-            {videoIds && videoIds.length > 0 && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Video explanation, ${videoIds.length} part${videoIds.length > 1 ? "s" : ""}`}
-                onPress={() => { setVideoMode("explanation"); setActivePart(0); setPlaying(false); setVideoReady(false); setVideoOpen(true); }}
-                style={styles.modePill}
-              >
-                <Text style={styles.modePillIcon}>▶</Text>
-                <Text style={styles.modePillLabel}>Explanation</Text>
-                <Text style={styles.modePillCount}>{videoIds.length}</Text>
-              </Pressable>
-            )}
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={recitationIds.length ? `Naat recitation, ${recitationIds.length} videos` : "Naat recitation, coming soon"}
-              disabled={recitationIds.length === 0}
-              onPress={() => { setVideoMode("recitation"); setActivePart(0); setPlaying(false); setVideoReady(false); setVideoOpen(true); }}
-              style={[styles.modePill, recitationIds.length === 0 && styles.videoButtonDisabled]}
-            >
-              <Text style={styles.modePillIcon}>♪</Text>
-              <Text style={styles.modePillLabel}>Recitation</Text>
-              {recitationIds.length > 0 && <Text style={styles.modePillCount}>{recitationIds.length}</Text>}
-            </Pressable>
-          </ScrollView>
         </View>
 
         <Pressable
@@ -289,8 +249,51 @@ export default function KalamDetailScreen() {
           </Pressable>
         </View>
 
-        <View style={styles.bottomSpacer} />
       </ScrollView>
+
+      <LinearGradient
+        colors={["rgba(10,15,13,0.96)", colors.primaryDark]}
+        style={[styles.fixedModeBar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}
+      >
+        <Text style={styles.modesHeading}>Explore this Kalam</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.modePills}>
+          {sharahSectionId !== null && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push(`/sharah/${sharahSectionId}`)}
+              style={styles.modePill}
+            >
+              <Text style={styles.modePillIcon}>❦</Text>
+              <Text style={styles.modePillLabel}>Sharah</Text>
+            </Pressable>
+          )}
+
+          {videoIds && videoIds.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Video explanation, ${videoIds.length} part${videoIds.length > 1 ? "s" : ""}`}
+              onPress={() => { setVideoMode("explanation"); setActivePart(0); setPlaying(false); setVideoReady(false); setVideoOpen(true); }}
+              style={styles.modePill}
+            >
+              <Text style={styles.modePillIcon}>▶</Text>
+              <Text style={styles.modePillLabel}>Explanation</Text>
+              <Text style={styles.modePillCount}>{videoIds.length}</Text>
+            </Pressable>
+          )}
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={recitationIds.length ? `Naat recitation, ${recitationIds.length} videos` : "Naat recitation, coming soon"}
+            disabled={recitationIds.length === 0}
+            onPress={() => { setVideoMode("recitation"); setActivePart(0); setPlaying(false); setVideoReady(false); setVideoOpen(true); }}
+            style={[styles.modePill, recitationIds.length === 0 && styles.videoButtonDisabled]}
+          >
+            <Text style={styles.modePillIcon}>♪</Text>
+            <Text style={styles.modePillLabel}>Recitation</Text>
+            {recitationIds.length > 0 && <Text style={styles.modePillCount}>{recitationIds.length}</Text>}
+          </Pressable>
+        </ScrollView>
+      </LinearGradient>
 
       <Modal
         visible={reportOpen}
@@ -786,8 +789,16 @@ const styles = StyleSheet.create({
     color: colors.primaryDark,
     fontWeight: "700",
   },
-  breakerButtons: {
-    marginBottom: spacing.xs,
+  fixedModeBar: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(201, 168, 76, 0.2)",
+    zIndex: 2,
   },
   modesHeading: {
     color: "rgba(255,255,255,0.72)",
@@ -912,8 +923,5 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "600",
     color: colors.gray400,
-  },
-  bottomSpacer: {
-    height: 40,
   },
 });
