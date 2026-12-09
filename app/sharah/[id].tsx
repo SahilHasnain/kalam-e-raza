@@ -69,7 +69,7 @@ export default function SharahReaderScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={[colors.primary, colors.primaryDark, colors.black]}
+        colors={["#17130B", "#30230F", "#5A411C"]}
         style={StyleSheet.absoluteFill}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
