@@ -32,7 +32,7 @@ export default function AboutScreen() {
     >
       <View
         style={{
-          backgroundColor: colors.primary,
+          backgroundColor: colors.primaryDark,
           paddingHorizontal: spacing.xl,
           paddingTop: spacing["5xl"],
           paddingBottom: spacing["3xl"],

@@ -118,23 +118,6 @@ export default function KalamDetailScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Gradient Background */}
-      <LinearGradient
-        colors={[colors.primary, colors.primaryDark, colors.black]}
-        style={StyleSheet.absoluteFill}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-      />
-
-      {/* Decorative Pattern Overlay */}
-      <View style={styles.patternOverlay}>
-        <View style={styles.decorativeCircle1} />
-        <View style={styles.decorativeCircle2} />
-        <View style={styles.decorativeCircle3} />
-      </View>
-
-
-
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: 104 + insets.bottom }]}
@@ -296,7 +279,7 @@ export default function KalamDetailScreen() {
       </ScrollView>
 
       <LinearGradient
-        colors={["rgba(10,15,13,0.96)", colors.primaryDark]}
+        colors={[colors.cream, colors.creamDark]}
         style={[styles.fixedModeBar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}
       >
         <Text style={styles.modesHeading}>Explore this Kalam</Text>
@@ -492,7 +475,7 @@ export default function KalamDetailScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.primaryDark,
+    backgroundColor: colors.cream,
   },
   notFoundContainer: {
     flex: 1,
@@ -580,7 +563,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 23,
     lineHeight: 34,
-    color: colors.white,
+    color: colors.ink,
     textAlign: "center",
     fontWeight: "700",
     letterSpacing: 0.5,
@@ -588,7 +571,7 @@ const styles = StyleSheet.create({
   },
   titleRoman: {
     fontSize: 15,
-    color: colors.goldLight,
+    color: colors.primaryDark,
     textAlign: "center",
     marginTop: spacing.sm,
     fontWeight: "500",
@@ -607,11 +590,11 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.15)",
+    borderColor: colors.gray200,
   },
   titleFavFilled: {
     backgroundColor: "rgba(225, 29, 72, 0.2)",
@@ -619,7 +602,7 @@ const styles = StyleSheet.create({
   },
   titleFavHeart: {
     fontSize: 16,
-    color: "rgba(255, 255, 255, 0.5)",
+    color: colors.gray400,
   },
   titleFavHeartFilled: {
     color: colors.favorite,
@@ -633,15 +616,15 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderRadius: borderRadius.full,
     borderWidth: 1,
-    borderColor: "rgba(201, 168, 76, 0.35)",
+    borderColor: colors.gray200,
   },
   matchNavText: {
-    color: colors.goldLight,
+    color: colors.primaryDark,
     fontSize: 13,
     fontWeight: "600",
   },
   matchNavCount: {
-    color: colors.mist,
+    color: colors.gray500,
     fontSize: 12,
   },
   versesContainer: {
@@ -668,16 +651,16 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
   verseCard: {
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    backgroundColor: colors.surface,
     borderRadius: borderRadius.lg,
     padding: spacing.md,
     borderWidth: 1,
-    borderColor: "rgba(201, 168, 76, 0.2)",
+    borderColor: colors.gray200,
     position: "relative",
   },
   verseCardActive: {
     borderColor: colors.gold,
-    backgroundColor: "rgba(201, 168, 76, 0.22)",
+    backgroundColor: "rgba(212, 162, 76, 0.13)",
   },
   verseCardTop: {
     flexDirection: "row",
@@ -695,7 +678,7 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.full,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(201, 168, 76, 0.16)",
+    backgroundColor: "rgba(212, 162, 76, 0.13)",
   },
   verseContent: {
     marginTop: 0,
@@ -703,7 +686,7 @@ const styles = StyleSheet.create({
   verseText: {
     fontSize: 18,
     lineHeight: 30,
-    color: colors.white,
+    color: colors.ink,
     textAlign: "center",
     fontWeight: "400",
     letterSpacing: 0.2,
@@ -713,12 +696,12 @@ const styles = StyleSheet.create({
   },
   romanContext: {
     borderTopWidth: 1,
-    borderTopColor: "rgba(201, 168, 76, 0.2)",
+    borderTopColor: colors.gray200,
     marginTop: spacing.sm,
     paddingTop: spacing.sm,
   },
   romanContextLabel: {
-    color: colors.goldLight,
+    color: colors.primaryDark,
     fontSize: 10,
     fontWeight: "700",
     textAlign: "left",
@@ -771,7 +754,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   reportButtonText: {
-    color: "rgba(240,217,138,0.72)",
+    color: colors.gray500,
     fontSize: 11,
     fontWeight: "500",
   },
@@ -829,7 +812,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     padding: spacing.md,
     borderRadius: borderRadius.md,
-    backgroundColor: colors.ink,
+    backgroundColor: colors.surfaceRaised,
     color: colors.ivory,
     textAlignVertical: "top",
     borderWidth: 1,
@@ -892,7 +875,7 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   modesHeading: {
-    color: "rgba(255,255,255,0.72)",
+    color: colors.gray500,
     fontSize: 12,
     fontWeight: "700",
     marginBottom: spacing.sm,
@@ -908,11 +891,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.xs,
-    backgroundColor: "rgba(201, 168, 76, 0.11)",
+    backgroundColor: colors.surface,
     borderRadius: borderRadius.full,
     paddingHorizontal: spacing.md,
     borderWidth: 1,
-    borderColor: "rgba(201, 168, 76, 0.25)",
+    borderColor: colors.gray200,
   },
   modePillIcon: {
     fontSize: 13,
@@ -921,7 +904,7 @@ const styles = StyleSheet.create({
   modePillLabel: {
     fontSize: 12,
     fontWeight: "600",
-    color: colors.goldLight,
+    color: colors.primaryDark,
   },
   videoButtonDisabled: {
     opacity: 0.55,
@@ -947,7 +930,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: colors.primaryDark,
+    backgroundColor: colors.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingBottom: 34,
@@ -961,7 +944,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: "rgba(255,255,255,0.2)",
+    backgroundColor: colors.gray300,
   },
   partTabs: {
     flexDirection: "row",
@@ -973,9 +956,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     paddingHorizontal: spacing.md,
     borderRadius: borderRadius.full,
-    backgroundColor: "rgba(255,255,255,0.08)",
+    backgroundColor: colors.surfaceRaised,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
+    borderColor: colors.gray200,
   },
   partTabActive: {
     backgroundColor: colors.gold,
@@ -984,7 +967,7 @@ const styles = StyleSheet.create({
   partTabText: {
     fontSize: 12,
     fontWeight: "600",
-    color: "rgba(255,255,255,0.6)",
+    color: colors.gray500,
   },
   partTabTextActive: {
     color: colors.primaryDark,
@@ -1006,9 +989,9 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.lg,
     marginTop: spacing.md,
     borderRadius: borderRadius.lg,
-    backgroundColor: "rgba(255,255,255,0.08)",
+    backgroundColor: colors.surfaceRaised,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
+    borderColor: colors.gray200,
   },
   sheetCloseText: {
     fontSize: 15,

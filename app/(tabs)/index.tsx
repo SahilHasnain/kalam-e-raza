@@ -115,7 +115,7 @@ export default function HomeScreen() {
     <View style={{ flex: 1, backgroundColor: colors.cream }}>
       {/* Gradient Header */}
       <LinearGradient
-        colors={[colors.primaryDark, colors.primary, colors.primaryDark]}
+        colors={["#17130B", "#30230F", "#5A411C"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{
@@ -356,9 +356,9 @@ export default function HomeScreen() {
       >
         <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.48)" }}>
           <Pressable style={{ flex: 1 }} onPress={() => setFilterSheetOpen(false)} accessibilityLabel="Close filters" />
-          <View style={{ backgroundColor: colors.primaryDark, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing["3xl"], borderTopWidth: 1, borderColor: "rgba(201,168,76,0.35)" }}>
+          <View style={{ backgroundColor: colors.cream, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing["3xl"], borderTopWidth: 1, borderColor: colors.gray200 }}>
             <View style={{ alignSelf: "center", width: 42, height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.28)", marginBottom: spacing.lg }} />
-            <Text style={{ color: colors.goldLight, fontSize: 19, fontWeight: "700", marginBottom: spacing.xs }}>Filter kalams</Text>
+            <Text style={{ color: colors.primaryDark, fontSize: 19, fontWeight: "700", marginBottom: spacing.xs }}>Filter kalams</Text>
             <Text style={{ color: "rgba(255,255,255,0.58)", fontSize: 13, marginBottom: spacing.md }}>Show kalams with</Text>
             {CONTENT_FILTERS.map(({ key, label }) => {
               const isSelected = contentFilter === key;
@@ -366,9 +366,9 @@ export default function HomeScreen() {
                 <Pressable
                   key={key}
                   onPress={() => { setContentFilter(key); setFilterSheetOpen(false); }}
-                  style={{ minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.md, marginBottom: spacing.xs, borderRadius: borderRadius.md, backgroundColor: isSelected ? "rgba(201,168,76,0.16)" : "rgba(255,255,255,0.045)", borderWidth: 1, borderColor: isSelected ? colors.gold : "rgba(255,255,255,0.08)" }}
+                  style={{ minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.md, marginBottom: spacing.xs, borderRadius: borderRadius.md, backgroundColor: isSelected ? "rgba(212,162,76,0.13)" : colors.surface, borderWidth: 1, borderColor: isSelected ? colors.gold : colors.gray200 }}
                 >
-                  <Text style={{ color: isSelected ? colors.goldLight : colors.ivory, fontSize: 15, fontWeight: isSelected ? "700" : "500" }}>{label}</Text>
+                  <Text style={{ color: isSelected ? colors.primaryDark : colors.ivory, fontSize: 15, fontWeight: isSelected ? "700" : "500" }}>{label}</Text>
                   {isSelected && <Text style={{ color: colors.gold, fontSize: 18, fontWeight: "800" }}>✓</Text>}
                 </Pressable>
               );

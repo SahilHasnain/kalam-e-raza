@@ -20,7 +20,7 @@ export default function FavoritesScreen() {
     <View style={styles.container}>
       {/* Hero Header with Gradient */}
       <LinearGradient
-        colors={['#E11D48', '#BE123C', '#9F1239']}
+        colors={["#17130B", "#30230F", "#5A411C"]}
         style={styles.heroHeader}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
@@ -76,7 +76,7 @@ export default function FavoritesScreen() {
               style={styles.browseButton}
             >
               <LinearGradient
-                colors={[colors.primary, colors.primaryDark]}
+              colors={[colors.primary, colors.primaryDark]}
                 style={styles.browseGradient}
               >
                 <Text style={styles.browseButtonText}>Browse Kalams</Text>
