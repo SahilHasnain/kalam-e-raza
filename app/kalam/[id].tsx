@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import YoutubePlayer from "react-native-youtube-iframe";
 import * as Clipboard from "expo-clipboard";
 import { useSQLiteContext } from "expo-sqlite";
+import { Ionicons } from "@expo/vector-icons";
 
 const CATEGORY_LABELS: Record<KalamCategory, string> = {
   naat: "Naat",
@@ -54,6 +55,11 @@ export default function KalamDetailScreen() {
   const scrollRef = useRef<ScrollView>(null);
   const versesContainerY = useRef(0);
   const sherOffsets = useRef<Record<number, number>>({});
+  const copyFeedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (copyFeedbackTimer.current) clearTimeout(copyFeedbackTimer.current);
+  }, []);
 
   const kalam = kalams.find((k) => k.id === id);
   const activeSher = verse !== undefined ? Number(verse) : null;
@@ -95,9 +101,11 @@ export default function KalamDetailScreen() {
   const favorited = isFavorite(kalam.id);
   const shes = getVerses(kalam);
   const textIsRtl = isRtl(kalam);
-  const videoIds = youtubeMap[kalam.id];
+  const videoParts = [...(youtubeMap[kalam.id] ?? [])].sort((a, b) => a.partNumber - b.partNumber);
   const recitationIds = naatRecitationMap[kalam.id] ?? [];
-  const activeVideoIds = videoMode === "recitation" ? recitationIds : videoIds ?? [];
+  const activeVideoParts = videoMode === "recitation"
+    ? recitationIds.map((id, index) => ({ id, partNumber: index + 1 }))
+    : videoParts;
   const sharahSectionId = getSharahSectionId(kalam.id);
   const categories: KalamCategory[] = ["naat", "manqabat", "salaam"];
 
@@ -214,6 +222,28 @@ export default function KalamDetailScreen() {
               )}
 
               <View style={[styles.verseCard, activeSher === si && styles.verseCardActive]}>
+                <View style={styles.verseCardTop}>
+                  <View style={styles.copyVerseButtonSpacer} />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${copiedVerse === si ? "Copied" : "Copy"} verse ${si + 1}`}
+                    hitSlop={8}
+                    onPress={async () => {
+                      const verseText = [sher.m1, sher.m2].filter(Boolean).join("\n");
+                      await Clipboard.setStringAsync(verseText);
+                      setCopiedVerse(si);
+                      if (copyFeedbackTimer.current) clearTimeout(copyFeedbackTimer.current);
+                      copyFeedbackTimer.current = setTimeout(() => setCopiedVerse(null), 1200);
+                    }}
+                    style={styles.copyVerseButton}
+                  >
+                    <Ionicons
+                      name={copiedVerse === si ? "checkmark" : "copy-outline"}
+                      size={17}
+                      color={colors.goldLight}
+                    />
+                  </Pressable>
+                </View>
                 <View style={styles.verseContent}>
                   <NastaliqText style={[styles.verseText, textIsRtl && { writingDirection: "rtl" }]}>
                     {sher.m1}
@@ -223,21 +253,16 @@ export default function KalamDetailScreen() {
                       {sher.m2}
                     </NastaliqText>
                   )}
+                  {lang === "en" && kalam.versesRo?.[si] ? (
+                    <View style={styles.romanContext}>
+                      <Text style={styles.romanContextLabel}>Roman Urdu</Text>
+                      <Text style={styles.romanContextLine}>{kalam.versesRo[si].m1}</Text>
+                      {kalam.versesRo[si].m2 ? (
+                        <Text style={styles.romanContextLine}>{kalam.versesRo[si].m2}</Text>
+                      ) : null}
+                    </View>
+                  ) : null}
                 </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${copiedVerse === si ? "Copied" : "Copy"} verse ${si + 1}`}
-                  onPress={async () => {
-                    const verseText = [sher.m1, sher.m2].filter(Boolean).join("\n");
-                    await Clipboard.setStringAsync(verseText);
-                    setCopiedVerse(si);
-                  }}
-                  style={styles.copyVerseButton}
-                >
-                  <Text style={styles.copyVerseButtonText}>
-                    {copiedVerse === si ? "Copied ✓" : "Copy verse"}
-                  </Text>
-                </Pressable>
               </View>
             </View>
           ))}
@@ -296,16 +321,16 @@ export default function KalamDetailScreen() {
             </Pressable>
           )}
 
-          {videoIds && videoIds.length > 0 && (
+          {videoParts.length > 0 && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Video explanation, ${videoIds.length} part${videoIds.length > 1 ? "s" : ""}`}
+              accessibilityLabel={`Video explanation, ${videoParts.length} part${videoParts.length > 1 ? "s" : ""}`}
               onPress={() => { setVideoMode("explanation"); setActivePart(0); setPlaying(false); setVideoReady(false); setVideoOpen(true); }}
               style={styles.modePill}
             >
               <Text style={styles.modePillIcon}>▶</Text>
               <Text style={styles.modePillLabel}>Explanation</Text>
-              <Text style={styles.modePillCount}>{videoIds.length}</Text>
+              <Text style={styles.modePillCount}>{videoParts.length}</Text>
             </Pressable>
           )}
 
@@ -408,17 +433,17 @@ export default function KalamDetailScreen() {
           </View>
 
           {/* Parts Tabs */}
-          {activeVideoIds.length > 1 && (
+          {activeVideoParts.length > 1 && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               <View style={styles.partTabs}>
-                {activeVideoIds.map((_, vi) => (
+                {activeVideoParts.map((part, vi) => (
                   <Pressable
                     key={vi}
                     onPress={() => { setActivePart(vi); setPlaying(false); setVideoReady(false); }}
                     style={[styles.partTab, activePart === vi && styles.partTabActive]}
                   >
                     <Text style={[styles.partTabText, activePart === vi && styles.partTabTextActive]}>
-                      {videoMode === "recitation" ? `Type ${vi + 1}` : `Part ${vi + 1}`}
+                      {videoMode === "recitation" ? `Type ${vi + 1}` : `Part ${part.partNumber}`}
                     </Text>
                   </Pressable>
                 ))}
@@ -431,7 +456,7 @@ export default function KalamDetailScreen() {
             {videoOpen && (
               <YoutubePlayer
                 key={activePart}
-                videoId={activeVideoIds[activePart]}
+                videoId={activeVideoParts[activePart]?.id}
                 height={210}
                 play={playing}
                 onReady={() => setVideoReady(true)}
@@ -523,21 +548,21 @@ const styles = StyleSheet.create({
 
   scrollContent: {
     paddingHorizontal: spacing.lg,
-    paddingTop: 60,
+    paddingTop: spacing["3xl"],
   },
   titleSection: {
     alignItems: "center",
-    marginBottom: spacing["2xl"],
+    marginBottom: spacing.lg,
   },
   ornamentTop: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: spacing.sm,
+    marginBottom: spacing.xs,
   },
   ornamentBottom: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: spacing.sm,
+    marginTop: spacing.xs,
   },
   ornamentLine: {
     width: 40,
@@ -553,8 +578,8 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.sm,
   },
   title: {
-    fontSize: 26,
-    lineHeight: 44,
+    fontSize: 23,
+    lineHeight: 34,
     color: colors.white,
     textAlign: "center",
     fontWeight: "700",
@@ -654,7 +679,24 @@ const styles = StyleSheet.create({
     borderColor: colors.gold,
     backgroundColor: "rgba(201, 168, 76, 0.22)",
   },
-
+  verseCardTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: spacing.xs,
+  },
+  copyVerseButtonSpacer: {
+    width: 34,
+    height: 34,
+  },
+  copyVerseButton: {
+    width: 34,
+    height: 34,
+    borderRadius: borderRadius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(201, 168, 76, 0.16)",
+  },
   verseContent: {
     marginTop: 0,
   },
@@ -669,18 +711,26 @@ const styles = StyleSheet.create({
   verseText2: {
     marginTop: 2,
   },
-  copyVerseButton: {
-    alignSelf: "flex-end",
+  romanContext: {
+    borderTopWidth: 1,
+    borderTopColor: "rgba(201, 168, 76, 0.2)",
     marginTop: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: borderRadius.full,
-    backgroundColor: "rgba(201, 168, 76, 0.16)",
+    paddingTop: spacing.sm,
   },
-  copyVerseButtonText: {
+  romanContextLabel: {
     color: colors.goldLight,
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: "700",
+    textAlign: "left",
+    marginBottom: spacing.xs,
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+  },
+  romanContextLine: {
+    color: colors.gray700,
+    fontSize: 14,
+    lineHeight: 22,
+    textAlign: "left",
   },
   actionButtons: {
     alignItems: "center",

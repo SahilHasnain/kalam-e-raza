@@ -134,7 +134,19 @@ def parse_project(root: Path) -> tuple[dict, dict[int, Section]]:
         if not verses: raise ValueError(f"Section {number} has no translated poem stanzas")
         fragments = [clean_fragment(b["text"]) for b in sources[number]["blocks"] if b["block_type"] == "poem"]
         roman_lines = recover_roman_lines(fragments, len(verses))
-        result[number] = Section(number, title, sources[number], blocks, verses, roman_lines)
+        paired_blocks = []
+        verse_index = 0
+        for block in blocks:
+            paired_blocks.append(block)
+            if block.kind == "poem":
+                roman_couplet = roman_lines[verse_index * 2:verse_index * 2 + 2]
+                if len(roman_couplet) != 2:
+                    raise ValueError(f"Section {number}: missing Roman Urdu match for verse {verse_index + 1}")
+                paired_blocks.append(Block("poem_ro", "\n".join(roman_couplet), block.printed_page))
+                verse_index += 1
+        if verse_index != len(verses):
+            raise ValueError(f"Section {number}: English/Roman Urdu verse counts do not match")
+        result[number] = Section(number, title, sources[number], paired_blocks, verses, roman_lines)
     return manifest, result
 
 def section_map() -> dict[int, str]:

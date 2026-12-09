@@ -309,6 +309,23 @@ async function fetchVideos() {
   return all.map((i) => ({
     id: i.snippet.resourceId.videoId,
     title: i.snippet.title,
+    partNumber: extractPartNumber(i.snippet.title),
+  }));
+}
+
+function extractPartNumber(title) {
+  const match = title.match(/\b(?:part|p)\s*[-#]?\s*(\d+)\b/i);
+  return match ? Number(match[1]) : null;
+}
+
+function orderParts(videos) {
+  const ordered = [...videos];
+  if (ordered.every((video) => video.partNumber !== null)) {
+    ordered.sort((a, b) => a.partNumber - b.partNumber);
+  }
+  return ordered.map((video, index) => ({
+    id: video.id,
+    partNumber: video.partNumber ?? index + 1,
   }));
 }
 
@@ -326,8 +343,8 @@ async function main() {
   console.log(`Fetched ${videos.length} videos`);
 
   // Group by (roSlug, urSlug)
-  const roMap = {}; // roSlug -> video IDs
-  const urMap = {}; // urSlug -> video IDs
+  const roMap = {}; // roSlug -> video parts
+  const urMap = {}; // urSlug -> video parts
   const unmatched = [];
 
   for (const v of videos) {
@@ -338,11 +355,11 @@ async function main() {
     }
     if (entry.roSlug) {
       if (!roMap[entry.roSlug]) roMap[entry.roSlug] = [];
-      roMap[entry.roSlug].push(v.id);
+      roMap[entry.roSlug].push(v);
     }
     if (entry.urSlug) {
       if (!urMap[entry.urSlug]) urMap[entry.urSlug] = [];
-      urMap[entry.urSlug].push(v.id);
+      urMap[entry.urSlug].push(v);
     }
   }
 
@@ -396,16 +413,16 @@ async function main() {
   // Add Ro entries
   for (const [slug, vids] of Object.entries(roMap)) {
     const roId = `ro-${slug}`;
-    map[roId] = vids;
+    map[roId] = orderParts(vids);
     // Add corresponding En
     const enId = roToEn[roId];
-    if (enId) map[enId] = vids;
+    if (enId) map[enId] = orderParts(vids);
   }
 
   // Add Urdu-only entries
   for (const [slug, vids] of Object.entries(urMap)) {
-    map[`ur-${slug}`] = vids;
-    map[`hn-${slug}`] = vids;
+    map[`ur-${slug}`] = orderParts(vids);
+    map[`hn-${slug}`] = orderParts(vids);
   }
 
   // Write file

@@ -32,7 +32,7 @@ export type SectionInfo = {
   endPrintedPage: number | null;
 };
 
-export type BlockType = "heading" | "poem" | "glossary" | "glossary_item" | "explanation";
+export type BlockType = "heading" | "poem" | "poem_ro" | "glossary" | "glossary_item" | "explanation";
 
 export type BlockRow = {
   id: number;
