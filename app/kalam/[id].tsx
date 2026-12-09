@@ -3,6 +3,7 @@ import { useFavorites } from "@/src/contexts/FavoritesContext";
 import { useLang } from "@/src/contexts/LangContext";
 import { kalams } from "@/src/data";
 import { getSharahSectionId } from "@/src/data/sharaheKalam";
+import { getSharahBookSlug } from "@/src/db/database";
 import { useKalamText } from "@/src/hooks/useKalamText";
 import { NastaliqText } from "@/src/components/NastaliqText";
 import { queueCategoryReport } from "@/src/services/categoryReports";
@@ -17,6 +18,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import YoutubePlayer from "react-native-youtube-iframe";
+import * as Clipboard from "expo-clipboard";
+import { useSQLiteContext } from "expo-sqlite";
 
 const CATEGORY_LABELS: Record<KalamCategory, string> = {
   naat: "Naat",
@@ -32,6 +35,7 @@ export default function KalamDetailScreen() {
     matches?: string;
   }>();
   const router = useRouter();
+  const db = useSQLiteContext();
   const { lang } = useLang();
   const { title, verses: getVerses, poetName, isRtl } = useKalamText();
   const { isFavorite, toggleFavorite } = useFavorites();
@@ -45,6 +49,7 @@ export default function KalamDetailScreen() {
   const [reportCategory, setReportCategory] = useState<KalamCategory | null>(null);
   const [reportNote, setReportNote] = useState("");
   const [reportSent, setReportSent] = useState(false);
+  const [copiedVerse, setCopiedVerse] = useState<number | null>(null);
   const { recordRecent } = useRecent();
   const scrollRef = useRef<ScrollView>(null);
   const versesContainerY = useRef(0);
@@ -219,6 +224,20 @@ export default function KalamDetailScreen() {
                     </NastaliqText>
                   )}
                 </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${copiedVerse === si ? "Copied" : "Copy"} verse ${si + 1}`}
+                  onPress={async () => {
+                    const verseText = [sher.m1, sher.m2].filter(Boolean).join("\n");
+                    await Clipboard.setStringAsync(verseText);
+                    setCopiedVerse(si);
+                  }}
+                  style={styles.copyVerseButton}
+                >
+                  <Text style={styles.copyVerseButtonText}>
+                    {copiedVerse === si ? "Copied ✓" : "Copy verse"}
+                  </Text>
+                </Pressable>
               </View>
             </View>
           ))}
@@ -260,7 +279,16 @@ export default function KalamDetailScreen() {
           {sharahSectionId !== null && (
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.push(`/sharah/${sharahSectionId}`)}
+              onPress={async () => {
+                const preferredLanguage = lang === "ur" ? "Urdu" : lang === "en" ? "English" : lang === "ro" ? "Roman Urdu" : "Hindi";
+                const bookSlug = await getSharahBookSlug(db, sharahSectionId, preferredLanguage);
+                if (bookSlug) {
+                  router.push({
+                    pathname: "/sharah/[id]",
+                    params: { id: String(sharahSectionId), bookSlug },
+                  });
+                }
+              }}
               style={styles.modePill}
             >
               <Text style={styles.modePillIcon}>❦</Text>
@@ -640,6 +668,19 @@ const styles = StyleSheet.create({
   },
   verseText2: {
     marginTop: 2,
+  },
+  copyVerseButton: {
+    alignSelf: "flex-end",
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: borderRadius.full,
+    backgroundColor: "rgba(201, 168, 76, 0.16)",
+  },
+  copyVerseButtonText: {
+    color: colors.goldLight,
+    fontSize: 11,
+    fontWeight: "700",
   },
   actionButtons: {
     alignItems: "center",

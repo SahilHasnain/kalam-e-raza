@@ -2,6 +2,8 @@ import { LangSwitcher } from "@/src/components/LangSwitcher";
 import { NastaliqText } from "@/src/components/NastaliqText";
 import { SearchBar } from "@/src/components/SearchBar";
 import { borderRadius, colors, spacing } from "@/src/constants/theme";
+import { FONT_NASTALIQ } from "@/src/constants/fonts";
+import { useLang } from "@/src/contexts/LangContext";
 import { getToc, searchSharah } from "@/src/db/database";
 import type { BlockType, SearchResult, TocEntry } from "@/src/db/types";
 import { useSQLiteContext } from "expo-sqlite";
@@ -29,6 +31,8 @@ const BLOCK_LABEL: Record<BlockType, string> = {
 export default function SharahScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
+  const { lang } = useLang();
+  const selectedBookLanguage = lang === "ur" ? "Urdu" : lang === "en" ? "English" : lang === "ro" ? "Roman Urdu" : "Hindi";
   const { q } = useLocalSearchParams<{ q?: string }>();
 
   const [toc, setToc] = useState<TocEntry[]>([]);
@@ -63,18 +67,23 @@ export default function SharahScreen() {
     setSearching(true);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => {
-      const rows = await searchSharah(db, q);
+      const rows = await searchSharah(db, q, selectedBookLanguage);
       setResults(rows);
       setSearching(false);
     }, 250);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [search, db]);
+  }, [search, db, selectedBookLanguage]);
+
+  const selectedToc = useMemo(
+    () => toc.filter((entry) => entry.bookLanguage === selectedBookLanguage),
+    [toc, selectedBookLanguage],
+  );
 
   const sectionTitles = useMemo(() => {
-    const map = new Map<number, string>();
-    toc.forEach((entry) => map.set(entry.sectionNo, entry.title));
+    const map = new Map<string, string>();
+    toc.forEach((entry) => map.set(`${entry.bookSlug}:${entry.sectionNo}`, entry.title));
     return map;
   }, [toc]);
 
@@ -124,8 +133,8 @@ export default function SharahScreen() {
               />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.headerTitle}>Sharahe Kalam-e-Raza</Text>
-              <Text style={styles.headerSubtitle}>Detailed Roman Urdu explanation</Text>
+              <Text style={styles.headerTitle}>Sharah Library</Text>
+              <Text style={styles.headerSubtitle}>Roman Urdu, Urdu & English commentary</Text>
             </View>
           </View>
           <LangSwitcher />
@@ -156,7 +165,7 @@ export default function SharahScreen() {
               </View>
             ) : (
               <Text style={styles.resultsCount}>
-                {results.length} results
+                {results.length} results in {selectedBookLanguage}
               </Text>
             )
           }
@@ -164,27 +173,31 @@ export default function SharahScreen() {
             !searching ? (
               <View style={styles.emptyWrap}>
                 <Text style={styles.emptyText}>
-                  No explanation found
+                  No {selectedBookLanguage} commentary found
                 </Text>
               </View>
             ) : null
           }
           renderItem={({ item }) => (
             <Pressable
-              onPress={() => router.push(`/sharah/${item.sectionNo}`)}
+              onPress={() => router.push({ pathname: "/sharah/[id]", params: { id: String(item.sectionNo), bookSlug: item.bookSlug } })}
               style={styles.searchCard}
             >
               <View style={styles.searchCardHeader}>
                 <View style={styles.typePill}>
-                  <Text style={styles.typePillText}>{BLOCK_LABEL[item.blockType]}</Text>
+                  <Text style={styles.typePillText}>
+                    {item.bookSlug === "irfane-bakhshish" && item.blockType === "explanation"
+                      ? "شرح"
+                      : BLOCK_LABEL[item.blockType]}
+                  </Text>
                 </View>
-                <Text style={styles.sectionTag}>Naat {item.sectionNo}</Text>
+                <Text style={styles.sectionTag}>{item.bookLanguage}</Text>
               </View>
-              <Text style={styles.searchCardTitle} numberOfLines={2}>
-                {sectionTitles.get(item.sectionNo)}
-              </Text>
+              <NastaliqText style={styles.searchCardTitle} numberOfLines={2}>
+                {sectionTitles.get(`${item.bookSlug}:${item.sectionNo}`)}
+              </NastaliqText>
               <View style={styles.snippetWrap}>
-                <Text style={styles.snippetText}>
+                <Text style={[styles.snippetText, item.bookLanguage === "Urdu" && styles.urduSnippetText]}>
                   {renderSnippet(item.snippet)}
                 </Text>
               </View>
@@ -197,12 +210,17 @@ export default function SharahScreen() {
         </View>
       ) : (
         <FlatList
-          data={toc}
-          keyExtractor={(item) => String(item.sectionNo)}
+          data={selectedToc}
+          keyExtractor={(item) => `${item.bookSlug}-${item.sectionNo}`}
           contentContainerStyle={styles.listContent}
+          ListEmptyComponent={
+            <View style={styles.emptyWrap}>
+              <Text style={styles.emptyText}>No Sharah is available in {selectedBookLanguage}.</Text>
+            </View>
+          }
           renderItem={({ item }) => (
             <Pressable
-              onPress={() => router.push(`/sharah/${item.sectionNo}`)}
+              onPress={() => router.push({ pathname: "/sharah/[id]", params: { id: String(item.sectionNo), bookSlug: item.bookSlug } })}
               style={styles.tocCard}
             >
               <View style={styles.tocBadge}>
@@ -214,7 +232,7 @@ export default function SharahScreen() {
                 </NastaliqText>
                 <View style={styles.tocFooter}>
                   <Text style={styles.tocMeta}>
-                    {item.blockCount} verse & notes
+                    {item.bookLanguage} · {item.blockCount} verses & notes
                   </Text>
                   <Text style={styles.tocArrow}>›</Text>
                 </View>
@@ -433,6 +451,12 @@ const styles = StyleSheet.create({
     color: colors.ivory,
     fontSize: 13,
     lineHeight: 20,
+  },
+  urduSnippetText: {
+    writingDirection: "rtl",
+    textAlign: "right",
+    fontFamily: FONT_NASTALIQ,
+    lineHeight: 34,
   },
   snippetHighlight: {
     color: colors.goldLight,
