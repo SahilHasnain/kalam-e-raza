@@ -17,17 +17,19 @@ import {
 
 type GlossaryItem = { term: string; meaning: string };
 
-type Verse = { kind: "verse"; lines: string[] };
-type Glossary = { kind: "glossary"; items: GlossaryItem[] };
-type Explanation = { kind: "explanation"; body: string };
+type Verse = { kind: "verse"; lines: string[]; pdfPage: number | null };
+type Glossary = { kind: "glossary"; items: GlossaryItem[]; pdfPage: number | null };
+type UrduGlossary = { kind: "urduGlossary"; body: string; pdfPage: number | null };
+type Explanation = { kind: "explanation"; body: string; pdfPage: number | null };
 
-type RenderedBlock = Verse | Glossary | Explanation;
+type RenderedBlock = Verse | Glossary | UrduGlossary | Explanation;
 
 export default function SharahReaderScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, bookSlug: requestedBookSlug } = useLocalSearchParams<{ id: string; bookSlug?: string }>();
   const sectionNo = Number(id);
+  const bookSlug = requestedBookSlug ?? "sharahe-kalaame-raza-roman-urdu";
 
   const [info, setInfo] = useState<SectionInfo | null>(null);
   const [blocks, setBlocks] = useState<BlockRow[]>([]);
@@ -35,7 +37,7 @@ export default function SharahReaderScreen() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([getSectionInfo(db, sectionNo), getBlocksBySectionNo(db, sectionNo)])
+    Promise.all([getSectionInfo(db, bookSlug, sectionNo), getBlocksBySectionNo(db, bookSlug, sectionNo)])
       .then(([infoRows, blockRows]) => {
         if (!active) return;
         setInfo(infoRows);
@@ -47,9 +49,11 @@ export default function SharahReaderScreen() {
     return () => {
       active = false;
     };
-  }, [db, sectionNo]);
+  }, [db, bookSlug, sectionNo]);
 
-  const rendered = useMemo(() => buildRenderedBlocks(blocks), [blocks]);
+  const isUrdu = info?.bookLanguage === "Urdu";
+  const isEnglish = info?.bookLanguage === "English";
+  const rendered = useMemo(() => buildRenderedBlocks(blocks, isUrdu), [blocks, isUrdu]);
 
   if (!loading && !info) {
     return (
@@ -84,9 +88,9 @@ export default function SharahReaderScreen() {
           <Text style={styles.backText}>‹</Text>
         </Pressable>
         <View style={styles.topBarCenter}>
-          <Text style={styles.topBarTitle}>Sharahe Kalam-e-Raza</Text>
+          <Text style={styles.topBarTitle}>Sharah Library</Text>
           <View style={styles.sectionChip}>
-            <Text style={styles.sectionChipText}>Naat {sectionNo}</Text>
+            <Text style={styles.sectionChipText}>{info?.bookLanguage} · Section {sectionNo}</Text>
           </View>
         </View>
         <View style={styles.backButton} />
@@ -120,7 +124,7 @@ export default function SharahReaderScreen() {
 
           <View style={styles.blocks}>
             {rendered.map((group, gi) => (
-              <GroupRenderer key={gi} group={group} />
+              <GroupRenderer key={gi} group={group} isUrdu={isUrdu} isEnglish={isEnglish} />
             ))}
           </View>
 
@@ -131,7 +135,7 @@ export default function SharahReaderScreen() {
   );
 }
 
-function GroupRenderer({ group }: { group: RenderedBlock }) {
+function GroupRenderer({ group, isUrdu, isEnglish }: { group: RenderedBlock; isUrdu: boolean; isEnglish: boolean }) {
   if (group.kind === "verse") {
     return (
       <View style={styles.verseCard}>
@@ -143,6 +147,7 @@ function GroupRenderer({ group }: { group: RenderedBlock }) {
             {line}
           </NastaliqText>
         ))}
+        <SourcePage page={group.pdfPage} />
       </View>
     );
   }
@@ -152,7 +157,7 @@ function GroupRenderer({ group }: { group: RenderedBlock }) {
       <View style={styles.glossaryCard}>
         <View style={styles.glossaryHeader}>
           <View style={styles.glossaryDot} />
-          <Text style={styles.glossaryTitle}>Difficult words</Text>
+          <Text style={styles.glossaryTitle}>{isUrdu ? "مشکل الفاظ" : "Difficult words"}</Text>
           <View style={styles.glossaryDot} />
         </View>
         {group.items.length > 0 && (
@@ -166,6 +171,19 @@ function GroupRenderer({ group }: { group: RenderedBlock }) {
             ))}
           </View>
         )}
+        <SourcePage page={group.pdfPage} />
+      </View>
+    );
+  }
+
+  if (group.kind === "urduGlossary") {
+    return (
+      <View style={styles.glossaryCard}>
+        <View style={styles.explanationHeader}>
+          <Text style={styles.explanationLabel}>حلِ لغات</Text>
+        </View>
+        <NastaliqText style={styles.urduGlossaryText}>{group.body}</NastaliqText>
+        <SourcePage page={group.pdfPage} />
       </View>
     );
   }
@@ -173,14 +191,22 @@ function GroupRenderer({ group }: { group: RenderedBlock }) {
   return (
     <View style={styles.explanationCard}>
       <View style={styles.explanationHeader}>
-        <Text style={styles.explanationLabel}>Meaning</Text>
+        <Text style={styles.explanationLabel}>{isUrdu ? "شرح" : isEnglish ? "Meaning" : "Meaning"}</Text>
       </View>
-      <Text style={styles.explanationText}>{group.body}</Text>
+      <NastaliqText style={[styles.explanationText, isUrdu && styles.explanationUrduText]}>
+        {group.body}
+      </NastaliqText>
+      <SourcePage page={group.pdfPage} />
     </View>
   );
 }
 
-function buildRenderedBlocks(blocks: BlockRow[]): RenderedBlock[] {
+function SourcePage({ page }: { page: number | null }) {
+  if (page === null) return null;
+  return <Text style={styles.sourcePage}>Source PDF · {page}</Text>;
+}
+
+function buildRenderedBlocks(blocks: BlockRow[], isUrdu: boolean): RenderedBlock[] {
   const groups: RenderedBlock[] = [];
   for (const block of blocks) {
     if (block.blockType === "heading") continue;
@@ -188,21 +214,29 @@ function buildRenderedBlocks(blocks: BlockRow[]): RenderedBlock[] {
     if (block.blockType === "poem") {
       const last = groups[groups.length - 1];
       if (last && last.kind === "verse") {
-        last.lines.push(block.text);
+        if (last.pdfPage === block.pdfPage) last.lines.push(block.text);
+        else groups.push({ kind: "verse", lines: [block.text], pdfPage: block.pdfPage });
       } else {
-        groups.push({ kind: "verse", lines: [block.text] });
+        groups.push({ kind: "verse", lines: [block.text], pdfPage: block.pdfPage });
       }
       continue;
     }
 
-    if (block.blockType === "glossary") continue;
-
-    if (block.blockType === "glossary_item") {
-      groups.push({ kind: "glossary", items: parseGlossary(block.text) });
+    if (block.blockType === "glossary") {
+      if (isUrdu) {
+        const body = block.text.replace(/^\s*حل[\u064B-\u065F]*\s*ل?[غخ]ات\s*[:：]?\s*/u, "").trim();
+        if (body) groups.push({ kind: "urduGlossary", body, pdfPage: block.pdfPage });
+      }
       continue;
     }
 
-    groups.push({ kind: "explanation", body: extractExplanation(block.text) });
+    if (block.blockType === "glossary_item") {
+      groups.push({ kind: "glossary", items: parseGlossary(block.text), pdfPage: block.pdfPage });
+      continue;
+    }
+
+    const body = extractExplanation(block.text, isUrdu);
+    if (body) groups.push({ kind: "explanation", body, pdfPage: block.pdfPage });
   }
   return groups;
 }
@@ -223,8 +257,14 @@ function parseGlossary(text: string): GlossaryItem[] {
     });
 }
 
-function extractExplanation(text: string): string {
+function extractExplanation(text: string, isUrdu: boolean): string {
   const lines = text.split("\n");
+  if (isUrdu) {
+    while (lines.length > 0 && /^\s*(?:شرح|تشریح|تشریع)\s*[:：]?\s*$/u.test(lines[0])) {
+      lines.shift();
+    }
+    return lines.join("\n").trim();
+  }
   const first = lines[0]?.trim() ?? "";
   if (/^mafhoom\s*[:\-]*\s*$/i.test(first)) {
     return lines.slice(1).join("\n").trim();
@@ -478,6 +518,25 @@ const styles = StyleSheet.create({
     color: colors.ivory,
     fontSize: 15,
     lineHeight: 26,
+  },
+  explanationUrduText: {
+    textAlign: "right",
+    writingDirection: "rtl",
+    fontSize: 19,
+    lineHeight: 42,
+  },
+  urduGlossaryText: {
+    color: colors.ivory,
+    textAlign: "right",
+    writingDirection: "rtl",
+    fontSize: 16,
+    lineHeight: 38,
+  },
+  sourcePage: {
+    color: colors.gray400,
+    fontSize: 10,
+    textAlign: "right",
+    marginTop: spacing.sm,
   },
   bottomSpacer: {
     height: 40,

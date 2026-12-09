@@ -1,4 +1,5 @@
 import type { Kalam, KalamCategory } from "@/src/types";
+import { sharahProjectTranslations } from "@/src/data/sharahProjectTranslations";
 
 import aankhen_ro_ro_ke_sujaane_waale from "@/src/data/merged/aankhen-ro-ro-ke-sujaane-waale";
 import allah_allah_ke_nabi_se from "@/src/data/merged/allah-allah-ke-nabi-se";
@@ -309,5 +310,6 @@ const categoryByKalamId: Record<string, KalamCategory> = Object.fromEntries([
 
 export const kalams = rawKalams.map((kalam) => ({
   ...kalam,
+  ...sharahProjectTranslations[kalam.id],
   category: kalam.category ?? categoryByKalamId[kalam.id],
 }));

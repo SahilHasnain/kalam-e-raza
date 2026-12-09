@@ -12,6 +12,9 @@ export type Book = {
 };
 
 export type TocEntry = {
+  bookSlug: string;
+  bookTitle: string;
+  bookLanguage: string | null;
   sectionNo: number;
   title: string;
   printedPage: number | null;
@@ -20,6 +23,9 @@ export type TocEntry = {
 };
 
 export type SectionInfo = {
+  bookSlug: string;
+  bookTitle: string;
+  bookLanguage: string | null;
   sectionNo: number;
   title: string;
   startPrintedPage: number | null;
@@ -40,6 +46,9 @@ export type BlockRow = {
 
 export type SearchResult = {
   blockId: number;
+  bookSlug: string;
+  bookTitle: string;
+  bookLanguage: string | null;
   sectionNo: number;
   blockType: BlockType;
   text: string;
