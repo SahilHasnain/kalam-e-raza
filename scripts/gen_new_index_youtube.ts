@@ -85,29 +85,32 @@ const mergedSlugs = fs
 
 // ── Parse old youtube.ts to extract entries ──
 const oldYoutubeContent = fs.readFileSync(OLD_YOUTUBE, "utf-8");
-const ytEntries: Record<string, string[]> = {};
+type VideoEntry = { id: string; partNumber: number };
+const ytEntries: Record<string, VideoEntry[]> = {};
 const ytLineRe = /^\s+"([^"]+)":\s*\[([^\]]*)\]/gm;
 let match: RegExpExecArray | null;
 while ((match = ytLineRe.exec(oldYoutubeContent)) !== null) {
   const key = match[1];
-  const vals = match[2]
-    .split(",")
-    .map((s) => s.trim().replace(/"/g, ""))
-    .filter(Boolean);
+  const vals = [...match[2].matchAll(/\{\s*id:\s*"([^"]+)"\s*,\s*partNumber:\s*(\d+)\s*\}/g)]
+    .map((entry) => ({ id: entry[1], partNumber: Number(entry[2]) }));
+  if (vals.length === 0) {
+    vals.push(...[...match[2].matchAll(/"([^"]+)"/g)]
+      .map((entry, index) => ({ id: entry[1], partNumber: index + 1 })));
+  }
   ytEntries[key] = vals;
 }
 
 // ── Build new youtube map ──
-const newYt: Record<string, Set<string>> = {};
-for (const [oldKey, videoIds] of Object.entries(ytEntries)) {
+const newYt: Record<string, Map<string, number>> = {};
+for (const [oldKey, videos] of Object.entries(ytEntries)) {
   const univ = keyToUniversal(oldKey);
   if (!univ || !mergedSlugs.includes(univ)) {
     console.log(`  Skipping ${oldKey} → ${univ} (not in merged)`);
     continue;
   }
-  if (!newYt[univ]) newYt[univ] = new Set();
-  const videosToKeep = univ === "wo-sarwar-e-kishwar-e-risaalat" ? videoIds.slice(-1) : videoIds;
-  for (const vid of videosToKeep) newYt[univ].add(vid);
+  if (!newYt[univ]) newYt[univ] = new Map();
+  const videosToKeep = univ === "wo-sarwar-e-kishwar-e-risaalat" ? videos.slice(-1) : videos;
+  for (const video of videosToKeep) newYt[univ].set(video.id, video.partNumber);
 }
 
 async function getPartNumber(videoId: string): Promise<number | null> {
@@ -128,18 +131,19 @@ async function main() {
   const sortedYtKeys = Object.keys(newYt).sort();
   const ytLines = await Promise.all(
     sortedYtKeys.map(async (key) => {
-      const vids = [...newYt[key]];
+      const vids = [...newYt[key]].map(([videoId, partNumber]) => ({ videoId, partNumber }));
       if (vids.length > 1) {
-        const partNumbers = await Promise.all(vids.map(getPartNumber));
+        const partNumbers = await Promise.all(vids.map((video) =>
+          video.partNumber > 0 ? video.partNumber : getPartNumber(video.videoId),
+        ));
         if (partNumbers.every((part): part is number => part !== null) && new Set(partNumbers).size === vids.length) {
-          vids.splice(0, vids.length, ...vids.map((videoId, index) => ({ videoId, part: partNumbers[index] }))
-            .sort((a, b) => a.part - b.part)
-            .map(({ videoId }) => videoId));
+          vids.splice(0, vids.length, ...vids.map((video, index) => ({ videoId: video.videoId, partNumber: partNumbers[index]! }))
+            .sort((a, b) => a.partNumber - b.partNumber));
         } else if (partNumbers.some((part) => part !== null)) {
           console.warn(`Could not order every video for ${key} by title; keeping existing order.`);
         }
       }
-      const arr = vids.map((v) => `"${v}"`).join(",");
+      const arr = vids.map((video, index) => `{ id: "${video.videoId}", partNumber: ${video.partNumber ?? index + 1} }`).join(",");
       return `  "${key}": [${arr}]`;
     }),
   );

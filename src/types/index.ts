@@ -2,8 +2,14 @@ export type Lang = "ur" | "hi" | "ro" | "en";
 
 export type KalamCategory = "naat" | "manqabat" | "salaam";
 
-/** Mapping from kalam ID to YouTube video ID(s). */
-export type YoutubeMap = Record<string, string[]>;
+/** A YouTube explanation video and its explicit display order within a kalam. */
+export type YoutubePart = {
+  id: string;
+  partNumber: number;
+};
+
+/** Mapping from kalam ID to explicitly ordered YouTube explanation parts. */
+export type YoutubeMap = Record<string, YoutubePart[]>;
 
 /** A single misra (verse line). */
 export type Misra = string;

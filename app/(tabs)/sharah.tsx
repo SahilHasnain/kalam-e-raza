@@ -23,6 +23,7 @@ import {
 const BLOCK_LABEL: Record<BlockType, string> = {
   heading: "Heading",
   poem: "Verse",
+  poem_ro: "Roman Urdu",
   glossary: "Alfaz",
   glossary_item: "Words",
   explanation: "Meaning",

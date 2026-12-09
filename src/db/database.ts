@@ -4,7 +4,7 @@ import type { BlockRow, Book, SearchResult, SectionInfo, TocEntry } from "./type
 
 // Content ships in the bundled asset; a versioned filename seeds the expanded library
 // for existing installs without replacing or mutating their previous local database.
-export const DB_NAME = "kalam-e-raza-library-v4.db";
+export const DB_NAME = "kalam-e-raza-library-v5.db";
 
 export async function initSharahDatabase(db: SQLiteDatabase): Promise<void> {
   await db.execAsync("PRAGMA journal_mode = WAL;");

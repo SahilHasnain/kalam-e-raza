@@ -17,7 +17,7 @@ import {
 
 type GlossaryItem = { term: string; meaning: string };
 
-type Verse = { kind: "verse"; lines: string[]; pdfPage: number | null };
+type Verse = { kind: "verse"; lines: string[]; romanLines?: string[]; pdfPage: number | null };
 type Glossary = { kind: "glossary"; items: GlossaryItem[]; pdfPage: number | null };
 type UrduGlossary = { kind: "urduGlossary"; body: string; pdfPage: number | null };
 type Explanation = { kind: "explanation"; body: string; pdfPage: number | null };
@@ -147,6 +147,14 @@ function GroupRenderer({ group, isUrdu, isEnglish }: { group: RenderedBlock; isU
             {line}
           </NastaliqText>
         ))}
+        {group.romanLines?.length ? (
+          <View style={styles.romanVerseContext}>
+            <Text style={styles.romanVerseLabel}>Roman Urdu</Text>
+            {group.romanLines.map((line, li) => (
+              <Text key={li} style={styles.romanVerseLine}>{line}</Text>
+            ))}
+          </View>
+        ) : null}
         <SourcePage page={group.pdfPage} />
       </View>
     );
@@ -219,6 +227,12 @@ function buildRenderedBlocks(blocks: BlockRow[], isUrdu: boolean): RenderedBlock
       } else {
         groups.push({ kind: "verse", lines: [block.text], pdfPage: block.pdfPage });
       }
+      continue;
+    }
+
+    if (block.blockType === "poem_ro") {
+      const last = groups[groups.length - 1];
+      if (last?.kind === "verse") last.romanLines = block.text.split("\n");
       continue;
     }
 
@@ -437,6 +451,25 @@ const styles = StyleSheet.create({
   },
   verseLineNext: {
     marginTop: 2,
+  },
+  romanVerseContext: {
+    borderTopWidth: 1,
+    borderTopColor: "rgba(201, 168, 76, 0.2)",
+    marginTop: spacing.sm,
+    paddingTop: spacing.sm,
+  },
+  romanVerseLabel: {
+    color: colors.goldLight,
+    fontSize: 10,
+    fontWeight: "700",
+    marginBottom: spacing.xs,
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+  },
+  romanVerseLine: {
+    color: colors.gray300,
+    fontSize: 13,
+    lineHeight: 21,
   },
   glossaryCard: {
     backgroundColor: "rgba(201, 168, 76, 0.08)",
