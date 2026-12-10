@@ -233,7 +233,7 @@ export default function SharahScreen() {
                 </NastaliqText>
                 <View style={styles.tocFooter}>
                   <Text style={styles.tocMeta}>
-                    {item.bookLanguage} · {item.blockCount} verses & notes
+                    {item.blockCount} verses
                   </Text>
                   <Text style={styles.tocArrow}>›</Text>
                 </View>
