@@ -18,9 +18,9 @@ import {
 type GlossaryItem = { term: string; meaning: string };
 
 type Verse = { kind: "verse"; lines: string[]; romanLines?: string[]; pdfPage: number | null };
-type Glossary = { kind: "glossary"; items: GlossaryItem[]; pdfPage: number | null };
-type UrduGlossary = { kind: "urduGlossary"; body: string; pdfPage: number | null };
-type Explanation = { kind: "explanation"; body: string; pdfPage: number | null };
+type Glossary = { kind: "glossary"; items: GlossaryItem[] };
+type UrduGlossary = { kind: "urduGlossary"; body: string };
+type Explanation = { kind: "explanation"; body: string };
 
 type RenderedBlock = Verse | Glossary | UrduGlossary | Explanation;
 
@@ -155,7 +155,6 @@ function GroupRenderer({ group, isUrdu, isEnglish }: { group: RenderedBlock; isU
             ))}
           </View>
         ) : null}
-        <SourcePage page={group.pdfPage} />
       </View>
     );
   }
@@ -179,7 +178,6 @@ function GroupRenderer({ group, isUrdu, isEnglish }: { group: RenderedBlock; isU
             ))}
           </View>
         )}
-        <SourcePage page={group.pdfPage} />
       </View>
     );
   }
@@ -191,7 +189,6 @@ function GroupRenderer({ group, isUrdu, isEnglish }: { group: RenderedBlock; isU
           <Text style={styles.explanationLabel}>حلِ لغات</Text>
         </View>
         <NastaliqText style={styles.urduGlossaryText}>{group.body}</NastaliqText>
-        <SourcePage page={group.pdfPage} />
       </View>
     );
   }
@@ -204,14 +201,8 @@ function GroupRenderer({ group, isUrdu, isEnglish }: { group: RenderedBlock; isU
       <NastaliqText style={[styles.explanationText, isUrdu && styles.explanationUrduText]}>
         {group.body}
       </NastaliqText>
-      <SourcePage page={group.pdfPage} />
     </View>
   );
-}
-
-function SourcePage({ page }: { page: number | null }) {
-  if (page === null) return null;
-  return <Text style={styles.sourcePage}>Source PDF · {page}</Text>;
 }
 
 function buildRenderedBlocks(blocks: BlockRow[], isUrdu: boolean): RenderedBlock[] {
@@ -239,18 +230,18 @@ function buildRenderedBlocks(blocks: BlockRow[], isUrdu: boolean): RenderedBlock
     if (block.blockType === "glossary") {
       if (isUrdu) {
         const body = block.text.replace(/^\s*حل[\u064B-\u065F]*\s*ل?[غخ]ات\s*[:：]?\s*/u, "").trim();
-        if (body) groups.push({ kind: "urduGlossary", body, pdfPage: block.pdfPage });
+        if (body) groups.push({ kind: "urduGlossary", body });
       }
       continue;
     }
 
     if (block.blockType === "glossary_item") {
-      groups.push({ kind: "glossary", items: parseGlossary(block.text), pdfPage: block.pdfPage });
+      groups.push({ kind: "glossary", items: parseGlossary(block.text) });
       continue;
     }
 
     const body = extractExplanation(block.text, isUrdu);
-    if (body) groups.push({ kind: "explanation", body, pdfPage: block.pdfPage });
+    if (body) groups.push({ kind: "explanation", body });
   }
   return groups;
 }
@@ -564,12 +555,6 @@ const styles = StyleSheet.create({
     writingDirection: "rtl",
     fontSize: 16,
     lineHeight: 38,
-  },
-  sourcePage: {
-    color: colors.gray400,
-    fontSize: 10,
-    textAlign: "right",
-    marginTop: spacing.sm,
   },
   bottomSpacer: {
     height: 40,

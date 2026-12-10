@@ -3,13 +3,14 @@ import { useFavorites } from "@/src/contexts/FavoritesContext";
 import { useLang } from "@/src/contexts/LangContext";
 import { kalams } from "@/src/data";
 import { getSharahSectionId } from "@/src/data/sharaheKalam";
-import { getSharahBookSlug } from "@/src/db/database";
+import { SHARAH_VERSE_EXPLANATION_INDEX } from "@/src/data/sharahVerseMap";
+import { getBlocksBySectionNo, getSharahBookSlug } from "@/src/db/database";
 import { useKalamText } from "@/src/hooks/useKalamText";
 import { NastaliqText } from "@/src/components/NastaliqText";
 import { queueCategoryReport } from "@/src/services/categoryReports";
 import type { KalamCategory } from "@/src/types";
 
-import { naatRecitationMap, youtubeMap } from "@/src/data/youtube";
+import { naatRecitationMap, verseClipMap, youtubeMap } from "@/src/data/youtube";
 import { useRecent } from "@/src/contexts/RecentContext";
 
 import { LinearGradient } from "expo-linear-gradient";
@@ -42,10 +43,15 @@ export default function KalamDetailScreen() {
   const { isFavorite, toggleFavorite } = useFavorites();
 
   const [videoOpen, setVideoOpen] = useState(false);
-  const [videoMode, setVideoMode] = useState<"explanation" | "recitation">("explanation");
+  const [videoMode, setVideoMode] = useState<"explanation" | "recitation" | "verseClip">("explanation");
   const [activePart, setActivePart] = useState(0);
+  const [activeClipVerse, setActiveClipVerse] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
+  const [sharahOpen, setSharahOpen] = useState(false);
+  const [sharahLoading, setSharahLoading] = useState(false);
+  const [sharahText, setSharahText] = useState("");
+  const [sharahVerseNo, setSharahVerseNo] = useState<number | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportCategory, setReportCategory] = useState<KalamCategory | null>(null);
   const [reportNote, setReportNote] = useState("");
@@ -105,8 +111,13 @@ export default function KalamDetailScreen() {
   const recitationIds = naatRecitationMap[kalam.id] ?? [];
   const activeVideoParts = videoMode === "recitation"
     ? recitationIds.map((id, index) => ({ id, partNumber: index + 1 }))
-    : videoParts;
+    : videoMode === "verseClip"
+      ? (verseClipMap[kalam.id] ?? [])
+          .filter((clip) => clip.verseNo === activeClipVerse)
+          .map((clip, index) => ({ id: clip.id, partNumber: index + 1 }))
+      : videoParts;
   const sharahSectionId = getSharahSectionId(kalam.id);
+  const sharahVerseIndexes = SHARAH_VERSE_EXPLANATION_INDEX[kalam.id] ?? [];
   const categories: KalamCategory[] = ["naat", "manqabat", "salaam"];
 
   const stepMatch = (delta: number) => {
@@ -114,6 +125,45 @@ export default function KalamDetailScreen() {
     const current = matchedShers.indexOf(activeSher ?? -1);
     const next = (current + delta + matchedShers.length) % matchedShers.length;
     router.setParams({ verse: String(matchedShers[next]) });
+  };
+
+  const openSharahVerse = async (verseNo: number) => {
+    if (sharahSectionId === null) return;
+    setSharahVerseNo(verseNo);
+    setSharahText("");
+    setSharahLoading(true);
+    setSharahOpen(true);
+    try {
+      const preferredLanguage = lang === "ur" ? "Urdu" : lang === "en" ? "English" : lang === "ro" ? "Roman Urdu" : "Hindi";
+      const bookSlug = await getSharahBookSlug(db, sharahSectionId, preferredLanguage);
+      const explanationIndex = sharahVerseIndexes[verseNo - 1];
+      if (!bookSlug) return;
+      const blocks = await getBlocksBySectionNo(db, bookSlug, sharahSectionId);
+      if (explanationIndex == null) {
+        const poemPair = blocks.filter((block) => block.blockType === "poem").slice((verseNo - 1) * 2, verseNo * 2);
+        if (poemPair.length) {
+          setSharahText(`${poemPair.map((block) => block.text).join("\n")}\n\nNo separate explanation passage is available for this verse.`);
+        }
+        return;
+      }
+      const explanationBlocks = blocks.filter((block) => block.blockType === "explanation");
+      const block = explanationBlocks[explanationIndex - 1];
+      if (!block) return;
+      const lines = block.text.split("\n");
+      const isUrdu = bookSlug === "irfane-bakhshish";
+      if (isUrdu) {
+        while (lines.length > 0 && /^\s*(?:شرح|تشریح|تشریع)\s*[:：]?\s*$/u.test(lines[0])) lines.shift();
+        setSharahText(lines.join("\n").trim());
+      } else if (/^mafhoom\s*[:-]*\s*$/i.test(lines[0]?.trim() ?? "")) {
+        setSharahText(lines.slice(1).join("\n").trim());
+      } else {
+        setSharahText(block.text.trim());
+      }
+    } catch {
+      setSharahText("");
+    } finally {
+      setSharahLoading(false);
+    }
   };
 
   return (
@@ -206,7 +256,37 @@ export default function KalamDetailScreen() {
 
               <View style={[styles.verseCard, activeSher === si && styles.verseCardActive]}>
                 <View style={styles.verseCardTop}>
-                  <View style={styles.copyVerseButtonSpacer} />
+                  <View style={styles.verseActions}>
+                    {(verseClipMap[kalam.id] ?? []).some((clip) => clip.verseNo === si + 1) && (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Play verse ${si + 1} clip${(verseClipMap[kalam.id] ?? []).filter((clip) => clip.verseNo === si + 1).length > 1 ? `, ${(verseClipMap[kalam.id] ?? []).filter((clip) => clip.verseNo === si + 1).length} videos` : ""}`}
+                        hitSlop={8}
+                        onPress={() => {
+                          setActiveClipVerse(si + 1);
+                          setVideoMode("verseClip");
+                          setActivePart(0);
+                          setPlaying(false);
+                          setVideoReady(false);
+                          setVideoOpen(true);
+                        }}
+                        style={styles.copyVerseButton}
+                      >
+                        <Ionicons name="play" size={14} color={colors.goldLight} />
+                      </Pressable>
+                    )}
+                    {sharahSectionId !== null && sharahVerseIndexes[si] !== undefined && (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open Sharah for verse ${si + 1}`}
+                        hitSlop={8}
+                        onPress={() => void openSharahVerse(si + 1)}
+                        style={styles.copyVerseButton}
+                      >
+                        <Ionicons name="book-outline" size={16} color={colors.goldLight} />
+                      </Pressable>
+                    )}
+                  </View>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`${copiedVerse === si ? "Copied" : "Copy"} verse ${si + 1}`}
@@ -401,6 +481,44 @@ export default function KalamDetailScreen() {
         </View>
       </Modal>
 
+      <Modal
+        visible={sharahOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSharahOpen(false)}
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setSharahOpen(false)} />
+        <View style={styles.sharahSheetContainer}>
+          <View style={styles.sheetHandle}>
+            <View style={styles.sheetHandleBar} />
+          </View>
+          <View style={styles.sharahSheetHeader}>
+            <View>
+              <Text style={styles.sharahSheetTitle}>Sharah · Verse {sharahVerseNo ?? ""}</Text>
+              <Text style={styles.sharahSheetSubtitle}>{kalam.titleRo}</Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close Sharah" onPress={() => setSharahOpen(false)} hitSlop={10}>
+              <Ionicons name="close-circle" size={27} color={colors.gray500} />
+            </Pressable>
+          </View>
+          {sharahLoading ? (
+            <View style={styles.sharahLoading}>
+              <ActivityIndicator size="large" color={colors.gold} />
+            </View>
+          ) : (
+            <ScrollView style={styles.sharahSheetScroll} contentContainerStyle={styles.sharahSheetContent}>
+              {sharahText ? (
+                <>
+                  <Text style={styles.sharahSheetText}>{sharahText}</Text>
+                </>
+              ) : (
+                <Text style={styles.sharahUnavailable}>A separate Sharah passage is not available for this verse.</Text>
+              )}
+            </ScrollView>
+          )}
+        </View>
+      </Modal>
+
       {/* Video Bottom Sheet */}
       <Modal
         visible={videoOpen}
@@ -426,7 +544,7 @@ export default function KalamDetailScreen() {
                     style={[styles.partTab, activePart === vi && styles.partTabActive]}
                   >
                     <Text style={[styles.partTabText, activePart === vi && styles.partTabTextActive]}>
-                      {videoMode === "recitation" ? `Type ${vi + 1}` : `Part ${part.partNumber}`}
+                      {videoMode === "recitation" ? `Type ${vi + 1}` : videoMode === "verseClip" ? `Clip ${vi + 1}` : `Part ${part.partNumber}`}
                     </Text>
                   </Pressable>
                 ))}
@@ -671,6 +789,11 @@ const styles = StyleSheet.create({
   copyVerseButtonSpacer: {
     width: 34,
     height: 34,
+  },
+  verseActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
   },
   copyVerseButton: {
     width: 34,
@@ -935,6 +1058,61 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     paddingBottom: 34,
     maxHeight: "80%",
+  },
+  sharahSheetContainer: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    maxHeight: "78%",
+    minHeight: 260,
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingBottom: 34,
+  },
+  sharahSheetHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.gray200,
+  },
+  sharahSheetTitle: {
+    color: colors.ink,
+    fontSize: 17,
+    fontWeight: "700",
+  },
+  sharahSheetSubtitle: {
+    color: colors.gray500,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  sharahSheetScroll: {
+    flexShrink: 1,
+  },
+  sharahSheetContent: {
+    padding: spacing.lg,
+    paddingBottom: spacing.xl,
+  },
+  sharahSheetText: {
+    color: colors.ink,
+    fontSize: 16,
+    lineHeight: 27,
+  },
+  sharahUnavailable: {
+    color: colors.gray500,
+    fontSize: 15,
+    lineHeight: 24,
+    textAlign: "center",
+    paddingVertical: spacing.xl,
+  },
+  sharahLoading: {
+    minHeight: 180,
+    alignItems: "center",
+    justifyContent: "center",
   },
   sheetHandle: {
     alignItems: "center",
