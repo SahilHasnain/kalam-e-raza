@@ -1,6 +1,7 @@
 import { NastaliqText } from "@/src/components/NastaliqText";
 import { borderRadius, colors, spacing } from "@/src/constants/theme";
-import { FONT_NASTALIQ } from "@/src/constants/fonts";
+import { FONT_NASTALIQ, FONT_DEVANAGARI } from "@/src/constants/fonts";
+import { kalamTitle } from "@/src/constants/languages";
 import { highlightMatch } from "@/src/search/normalize";
 import type { KalamSearchHit, SearchResults, SearchScope, VerseSearchHit } from "@/src/search/types";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -38,7 +39,7 @@ export function SearchResultsList({
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Kalams · {results.kalams.length}</Text>
           {results.kalams.map((hit) => (
-            <KalamResultCard key={hit.id} hit={hit} onPress={onKalamPress} />
+            <KalamResultCard key={hit.id} hit={hit} query={query} onPress={onKalamPress} />
           ))}
         </View>
       ) : null}
@@ -65,12 +66,30 @@ export function SearchResultsList({
   );
 }
 
-function KalamResultCard({ hit, onPress }: { hit: KalamSearchHit; onPress: (id: string) => void }) {
+function KalamResultCard({
+  hit,
+  query,
+  onPress,
+}: {
+  hit: KalamSearchHit;
+  query: string;
+  onPress: (id: string) => void;
+}) {
   return (
     <Pressable onPress={() => onPress(hit.id)} style={styles.card} accessibilityRole="button">
       <NastaliqText style={styles.kalamTitle} numberOfLines={2}>
-        {hit.kalam.titleUr || hit.kalam.titleRo || hit.kalam.titleEn || hit.id}
+        {kalamTitle(hit.kalam, hit.lang) || hit.id}
       </NastaliqText>
+      {hit.match.alias ? (
+        <Text style={styles.aliasMatch} numberOfLines={2}>
+          <Text>Matched in Roman: </Text>
+          {highlightMatch(hit.match.alias.text, query).map((segment, index) => (
+            <Text key={index} style={segment.match ? styles.highlight : undefined}>
+              {segment.text}
+            </Text>
+          ))}
+        </Text>
+      ) : null}
       <View style={styles.cardFooter}>
         <Text style={styles.cardMeta} numberOfLines={1}>
           {hit.kalam.category ?? "Naat"} · {hit.lang.toUpperCase()}
@@ -95,6 +114,7 @@ function VerseResultCard({
   onPress: (kalamId: string, verseIndex: number, matches: number[]) => void;
 }) {
   const isUrdu = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(hit.line);
+  const isHindi = /[\u0900-\u097F]/.test(hit.line);
   const segments = highlightMatch(hit.line, query);
 
   return (
@@ -107,6 +127,7 @@ function VerseResultCard({
         style={[
           styles.verseLine,
           isUrdu && { fontFamily: FONT_NASTALIQ, lineHeight: 40, textAlign: "right", writingDirection: "rtl" },
+          isHindi && { fontFamily: FONT_DEVANAGARI, lineHeight: 30 },
         ]}
       >
         {segments.map((segment, index) =>
@@ -124,10 +145,19 @@ function VerseResultCard({
           {hit.companion}
         </Text>
       ) : null}
+      {hit.match.alias ? (
+        <Text style={styles.aliasMatch} numberOfLines={2}>
+          <Text>Matched in Roman: </Text>
+          {highlightMatch(hit.match.alias.text, query).map((segment, index) => (
+            <Text key={index} style={segment.match ? styles.highlight : undefined}>
+              {segment.text}
+            </Text>
+          ))}
+        </Text>
+      ) : null}
       <View style={styles.cardFooter}>
         <Text style={styles.cardMeta} numberOfLines={1}>
-          {hit.kalam.titleUr || hit.kalam.titleRo || hit.kalam.titleEn || hit.kalamId} ·{" "}
-          {hit.lang.toUpperCase()}
+          {kalamTitle(hit.kalam, hit.lang) || hit.kalamId} · {hit.lang.toUpperCase()}
         </Text>
         <Text style={styles.verseNumber}>#{hit.verseIndex + 1}</Text>
       </View>
@@ -189,6 +219,12 @@ const styles = StyleSheet.create({
     color: colors.mist,
     fontSize: 12,
     lineHeight: 20,
+    marginTop: spacing.xs,
+  },
+  aliasMatch: {
+    color: colors.gold,
+    fontSize: 12,
+    lineHeight: 18,
     marginTop: spacing.xs,
   },
   verseNumber: {

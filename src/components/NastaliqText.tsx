@@ -10,12 +10,13 @@ export function NastaliqText({ style, children, isRtl, ...props }: Props) {
   const content = typeof children === "string" ? children : "";
   const isUrdu = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(content);
   const isHindi = /[\u0900-\u097F]/.test(content);
+  const rtl = isRtl || isUrdu;
 
   return (
     <Text
       style={[
         style,
-        isRtl && { writingDirection: "rtl" },
+        rtl && { writingDirection: "rtl" },
         isUrdu && {
           fontFamily: FONT_NASTALIQ,
           lineHeight: 40,

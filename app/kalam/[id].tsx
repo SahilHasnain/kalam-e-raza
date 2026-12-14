@@ -3,12 +3,13 @@ import { useFavorites } from "@/src/contexts/FavoritesContext";
 import { useLang } from "@/src/contexts/LangContext";
 import { kalams } from "@/src/data";
 import { getSharahSectionId } from "@/src/data/sharaheKalam";
+import { sharahLanguage } from "@/src/constants/languages";
 import { SHARAH_VERSE_EXPLANATION_INDEX } from "@/src/data/sharahVerseMap";
 import { getBlocksBySectionNo, getSharahBookSlug } from "@/src/db/database";
 import { useKalamText } from "@/src/hooks/useKalamText";
 import { NastaliqText } from "@/src/components/NastaliqText";
 import { queueCategoryReport } from "@/src/services/categoryReports";
-import type { KalamCategory } from "@/src/types";
+import type { KalamCategory, Sher } from "@/src/types";
 
 import { naatRecitationMap, verseClipMap, youtubeMap } from "@/src/data/youtube";
 import { useRecent } from "@/src/contexts/RecentContext";
@@ -16,7 +17,7 @@ import { useRecent } from "@/src/contexts/RecentContext";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import YoutubePlayer from "react-native-youtube-iframe";
 import * as Clipboard from "expo-clipboard";
@@ -58,9 +59,8 @@ export default function KalamDetailScreen() {
   const [reportSent, setReportSent] = useState(false);
   const [copiedVerse, setCopiedVerse] = useState<number | null>(null);
   const { recordRecent } = useRecent();
-  const scrollRef = useRef<ScrollView>(null);
-  const versesContainerY = useRef(0);
-  const sherOffsets = useRef<Record<number, number>>({});
+  const scrollRef = useRef<FlatList<Sher>>(null);
+  const scrollRetryIndex = useRef<number | null>(null);
   const copyFeedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => () => {
@@ -83,8 +83,12 @@ export default function KalamDetailScreen() {
   useEffect(() => {
     if (activeSher === null || !kalam) return;
     const timer = setTimeout(() => {
-      const y = versesContainerY.current + (sherOffsets.current[activeSher] ?? 0) - 120;
-      scrollRef.current?.scrollTo({ y: Math.max(0, y), animated: true });
+      scrollRef.current?.scrollToIndex({
+        index: activeSher,
+        animated: true,
+        viewPosition: 0.1,
+        viewOffset: 120,
+      });
     }, 150);
     return () => clearTimeout(timer);
   }, [activeSher, kalam, lang, id]);
@@ -134,7 +138,7 @@ export default function KalamDetailScreen() {
     setSharahLoading(true);
     setSharahOpen(true);
     try {
-      const preferredLanguage = lang === "ur" ? "Urdu" : lang === "en" ? "English" : lang === "ro" ? "Roman Urdu" : "Hindi";
+      const preferredLanguage = sharahLanguage(lang);
       const bookSlug = await getSharahBookSlug(db, sharahSectionId, preferredLanguage);
       const explanationIndex = sharahVerseIndexes[verseNo - 1];
       if (!bookSlug) return;
@@ -168,93 +172,87 @@ export default function KalamDetailScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView
+      <FlatList
         ref={scrollRef}
+        data={shes}
+        keyExtractor={(_, index) => String(index)}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: 104 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
-      >
-        {/* Title Section with Ornamental Design */}
-        <View style={styles.titleSection}>
-          <View style={styles.ornamentTop}>
-            <View style={styles.ornamentLine} />
-            <View style={styles.ornamentDiamond} />
-            <View style={styles.ornamentLine} />
-          </View>
+        initialNumToRender={8}
+        maxToRenderPerBatch={6}
+        updateCellsBatchingPeriod={40}
+        windowSize={7}
+        ListHeaderComponent={
+          <View>
+            {/* Title Section with Ornamental Design */}
+            <View style={styles.titleSection}>
+              <View style={styles.ornamentTop}>
+                <View style={styles.ornamentLine} />
+                <View style={styles.ornamentDiamond} />
+                <View style={styles.ornamentLine} />
+              </View>
 
-          <View style={styles.titleRow}>
-            <View style={styles.titleTextArea}>
-              <NastaliqText style={[styles.title, textIsRtl && { writingDirection: "rtl" }]}>
-                {title(kalam)}
-              </NastaliqText>
-              {kalam.titleRo && lang !== "ro" && lang !== "en" && (
-                <Text style={styles.titleRoman}>{kalam.titleRo}</Text>
-              )}
+              <View style={styles.titleRow}>
+                <View style={styles.titleTextArea}>
+                  <NastaliqText style={[styles.title, textIsRtl && { writingDirection: "rtl" }]}>
+                    {title(kalam)}
+                  </NastaliqText>
+                  {kalam.titleRo && kalam.titleRo !== title(kalam) && lang !== "ro" && lang !== "en" && (
+                    <Text style={styles.titleRoman}>{kalam.titleRo}</Text>
+                  )}
+                </View>
+
+                <Pressable onPress={() => toggleFavorite(kalam.id)} hitSlop={12}>
+                  <View style={[styles.titleFav, favorited && styles.titleFavFilled]}>
+                    <Text style={[styles.titleFavHeart, favorited && styles.titleFavHeartFilled]}>
+                      {favorited ? "♥" : "♡"}
+                    </Text>
+                  </View>
+                </Pressable>
+              </View>
+
+              <View style={styles.ornamentBottom}>
+                <View style={styles.ornamentLine} />
+                <View style={styles.ornamentDiamond} />
+                <View style={styles.ornamentLine} />
+              </View>
             </View>
 
-            <Pressable onPress={() => toggleFavorite(kalam.id)} hitSlop={12}>
-              <View style={[styles.titleFav, favorited && styles.titleFavFilled]}>
-                <Text style={[styles.titleFavHeart, favorited && styles.titleFavHeartFilled]}>
-                  {favorited ? "♥" : "♡"}
-                </Text>
-              </View>
-            </Pressable>
-          </View>
-
-          <View style={styles.ornamentBottom}>
-            <View style={styles.ornamentLine} />
-            <View style={styles.ornamentDiamond} />
-            <View style={styles.ornamentLine} />
-          </View>
-        </View>
-
-        <Pressable
-          onPress={() => {
-            setReportCategory(kalam.category ?? "naat");
-            setReportSent(false);
-            setReportOpen(true);
-          }}
-          style={styles.reportButton}
-        >
-          <Text style={styles.reportButtonText}>Report category</Text>
-        </Pressable>
-
-        {matchedShers.length > 1 ? (
-          <View style={styles.matchNav}>
-            <Pressable onPress={() => stepMatch(-1)} hitSlop={8} accessibilityRole="button">
-              <Text style={styles.matchNavText}>‹ Match</Text>
-            </Pressable>
-            <Text style={styles.matchNavCount}>
-              {Math.max(1, matchedShers.indexOf(activeSher ?? -1) + 1)} / {matchedShers.length}
-            </Text>
-            <Pressable onPress={() => stepMatch(1)} hitSlop={8} accessibilityRole="button">
-              <Text style={styles.matchNavText}>Match ›</Text>
-            </Pressable>
-          </View>
-        ) : null}
-
-        {/* Verses with Premium Design */}
-        <View
-          style={styles.versesContainer}
-          onLayout={(event) => {
-            versesContainerY.current = event.nativeEvent.layout.y;
-          }}
-        >
-          {shes.map((sher, si) => (
-            <View
-              key={si}
-              onLayout={(event) => {
-                sherOffsets.current[si] = event.nativeEvent.layout.y;
+            <Pressable
+              onPress={() => {
+                setReportCategory(kalam.category ?? "naat");
+                setReportSent(false);
+                setReportOpen(true);
               }}
+              style={styles.reportButton}
             >
-              {si > 0 && (
-                <View style={styles.verseDivider}>
-                  <View style={styles.verseDividerLine} />
-                  <View style={styles.verseDividerDot} />
-                  <View style={styles.verseDividerLine} />
-                </View>
-              )}
+              <Text style={styles.reportButtonText}>Report category</Text>
+            </Pressable>
 
-              <View style={[styles.verseCard, activeSher === si && styles.verseCardActive]}>
+            {matchedShers.length > 1 ? (
+              <View style={styles.matchNav}>
+                <Pressable onPress={() => stepMatch(-1)} hitSlop={8} accessibilityRole="button">
+                  <Text style={styles.matchNavText}>‹ Match</Text>
+                </Pressable>
+                <Text style={styles.matchNavCount}>
+                  {Math.max(1, matchedShers.indexOf(activeSher ?? -1) + 1)} / {matchedShers.length}
+                </Text>
+                <Pressable onPress={() => stepMatch(1)} hitSlop={8} accessibilityRole="button">
+                  <Text style={styles.matchNavText}>Match ›</Text>
+                </Pressable>
+              </View>
+            ) : null}
+          </View>
+        }
+        ItemSeparatorComponent={() => (
+          <View style={styles.verseDivider}>
+            <View style={styles.verseDividerLine} />
+            <View style={styles.verseDividerDot} />
+            <View style={styles.verseDividerLine} />
+          </View>
+        )}
+        renderItem={({ item: sher, index: si }) => (
+          <View style={[styles.verseCard, activeSher === si && styles.verseCardActive]}>
                 <View style={styles.verseCardTop}>
                   <View style={styles.verseActions}>
                     {(verseClipMap[kalam.id] ?? []).some((clip) => clip.verseNo === si + 1) && (
@@ -326,13 +324,10 @@ export default function KalamDetailScreen() {
                     </View>
                   ) : null}
                 </View>
-              </View>
-            </View>
-          ))}
-        </View>
-
-        {/* Action Buttons */}
-        <View style={styles.actionButtons}>
+          </View>
+        )}
+        ListFooterComponent={
+          <View style={styles.actionButtons}>
           <Pressable
             onPress={async () => {
               const sherText = shes
@@ -354,9 +349,26 @@ export default function KalamDetailScreen() {
               <Text style={styles.shareText}>Share</Text>
             </LinearGradient>
           </Pressable>
-        </View>
-
-      </ScrollView>
+          </View>
+        }
+        onScrollToIndexFailed={({ index, averageItemLength }) => {
+          if (scrollRetryIndex.current === index) return;
+          scrollRetryIndex.current = index;
+          scrollRef.current?.scrollToOffset({
+            offset: averageItemLength * index,
+            animated: false,
+          });
+          setTimeout(() => {
+            scrollRetryIndex.current = null;
+            scrollRef.current?.scrollToIndex({
+              index,
+              animated: true,
+              viewPosition: 0.1,
+              viewOffset: 120,
+            });
+          }, 100);
+        }}
+      />
 
       <LinearGradient
         colors={[colors.cream, colors.creamDark]}
@@ -368,7 +380,7 @@ export default function KalamDetailScreen() {
             <Pressable
               accessibilityRole="button"
               onPress={async () => {
-                const preferredLanguage = lang === "ur" ? "Urdu" : lang === "en" ? "English" : lang === "ro" ? "Roman Urdu" : "Hindi";
+                const preferredLanguage = sharahLanguage(lang);
                 const bookSlug = await getSharahBookSlug(db, sharahSectionId, preferredLanguage);
                 if (bookSlug) {
                   router.push({

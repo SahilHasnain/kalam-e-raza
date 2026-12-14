@@ -107,7 +107,7 @@ export default function FavoritesScreen() {
                 >
                   {title(item)}
                 </NastaliqText>
-                {item.titleRo && lang !== "ro" && lang !== "en" && (
+                {item.titleRo && item.titleRo !== title(item) && lang !== "ro" && lang !== "en" && (
                   <Text style={styles.kalamRoman} numberOfLines={1}>
                     {item.titleRo}
                   </Text>
