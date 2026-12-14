@@ -1,4 +1,4 @@
-import type { Kalam, KalamCategory } from "@/src/types";
+import type { Kalam, KalamCategory, Sher } from "@/src/types";
 import { sharahProjectTranslations } from "@/src/data/sharahProjectTranslations";
 
 import aankhen_ro_ro_ke_sujaane_waale from "@/src/data/merged/aankhen-ro-ro-ke-sujaane-waale";
@@ -308,8 +308,35 @@ const categoryByKalamId: Record<string, KalamCategory> = Object.fromEntries([
   ].map((id) => [id, "salaam"]),
 ]) as Record<string, KalamCategory>;
 
-export const kalams = rawKalams.map((kalam) => ({
-  ...kalam,
-  ...sharahProjectTranslations[kalam.id],
-  category: kalam.category ?? categoryByKalamId[kalam.id],
-}));
+/** First non-empty line of the first couplet that has any text. */
+function firstVerseLine(shers: Sher[] | undefined): string | undefined {
+  const sher = shers?.find((entry) => entry.m1?.trim() || entry.m2?.trim());
+  if (!sher) return undefined;
+  return sher.m1?.trim() || sher.m2?.trim() || undefined;
+}
+
+/**
+ * Fills a missing title from the first line of the same language's verses.
+ * Authored titles are never overwritten. Hindi has no authored titles today,
+ * so Hindi titles are derived from the Hindi couplets; Roman and English
+ * already have titles wherever their verses exist.
+ */
+function withDerivedTitles(kalam: Kalam): Kalam {
+  return {
+    ...kalam,
+    titleUr: kalam.titleUr?.trim() ? kalam.titleUr : firstVerseLine(kalam.versesUr) ?? kalam.titleUr,
+    titleRo: kalam.titleRo?.trim() ? kalam.titleRo : firstVerseLine(kalam.versesRo) ?? kalam.titleRo,
+    titleEn: kalam.titleEn?.trim() ? kalam.titleEn : firstVerseLine(kalam.versesEn) ?? kalam.titleEn,
+    titleHi: kalam.titleHi?.trim()
+      ? kalam.titleHi
+      : firstVerseLine(kalam.versesHi?.map((entry) => entry.hi)) ?? kalam.titleHi,
+  };
+}
+
+export const kalams = rawKalams.map((kalam) =>
+  withDerivedTitles({
+    ...kalam,
+    ...sharahProjectTranslations[kalam.id],
+    category: kalam.category ?? categoryByKalamId[kalam.id],
+  }),
+);

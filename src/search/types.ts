@@ -2,12 +2,24 @@ import type { Kalam, Lang } from "@/src/types";
 
 export type SearchScope = "all" | "kalams" | "verses";
 
+export type SearchAlias = {
+  text: string;
+  kind: "roman" | "generated";
+};
+
+export type SearchMatch = {
+  kind: "native" | "alias";
+  score: number;
+  alias?: SearchAlias;
+};
+
 export type KalamSearchHit = {
   kind: "kalam";
   id: string;
   kalam: Kalam;
   matchedVerses: number;
   lang: Lang;
+  match: SearchMatch;
 };
 
 export type VerseSearchHit = {
@@ -19,6 +31,7 @@ export type VerseSearchHit = {
   line: string;
   companion?: string;
   kalam: Kalam;
+  match: SearchMatch;
 };
 
 export type SearchResults = {
@@ -35,4 +48,5 @@ export type SearchDoc = {
   line: string;
   companion?: string;
   norm: string;
+  aliases?: SearchAlias[];
 };

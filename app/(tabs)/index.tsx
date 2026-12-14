@@ -1,7 +1,7 @@
 import { KalamCard } from "@/src/components/KalamCard";
 import { LangSwitcher } from "@/src/components/LangSwitcher";
 import { NastaliqText } from "@/src/components/NastaliqText";
-import { SearchBar } from "@/src/components/SearchBar";
+import { SearchBar, type SearchSelection } from "@/src/components/SearchBar";
 import { SearchResultsList } from "@/src/components/SearchResultsList";
 import { borderRadius, colors, spacing } from "@/src/constants/theme";
 import { t } from "@/src/constants/translations";
@@ -12,12 +12,17 @@ import { getSharahSectionId } from "@/src/data/sharaheKalam";
 import { naatRecitationMap, youtubeMap } from "@/src/data/youtube";
 import { useKalamText } from "@/src/hooks/useKalamText";
 import { useSearch } from "@/src/search/useSearch";
+import { useNavigation } from "@react-navigation/native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { SearchScope } from "@/src/search/types";
 import type { KalamCategory } from "@/src/types";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
-import { FlatList, Image, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { useMemo, useRef, useState, useEffect } from "react";
+import { UrduKeyboard } from "@/src/components/UrduKeyboard";
+import { BackHandler, FlatList, Image, Keyboard, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import type { TextInput as TextInputType } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const CATEGORY_LABELS: Record<KalamCategory | "all", string> = {
   all: "All",
@@ -55,6 +60,8 @@ function matchesContentFilter(kalamId: string, filter: ContentFilter) {
 
 export default function HomeScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const { lang } = useLang();
   const uiLang = lang === "ro" ? "en" : lang;
   const { availableInLang } = useKalamText();
@@ -64,13 +71,57 @@ export default function HomeScreen() {
   const [selectedCategory, setSelectedCategory] = useState<KalamCategory | "all">("all");
   const [contentFilter, setContentFilter] = useState<ContentFilter>("all");
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [urduKeyboardOpen, setUrduKeyboardOpen] = useState(false);
+  const [romanInputMode, setRomanInputMode] = useState(false);
+  const searchInputRef = useRef<TextInputType | null>(null);
+  const searchSelectionRef = useRef<SearchSelection>({ start: 0, end: 0 });
+  const searchKeyboardVisible = lang === "ur" && urduKeyboardOpen;
+
+  useEffect(() => {
+    navigation.setOptions({
+      tabBarStyle: {
+        backgroundColor: colors.surface,
+        borderTopWidth: 1,
+        borderTopColor: colors.gray200,
+        paddingTop: 4,
+        height: 60 + insets.bottom,
+        paddingBottom: insets.bottom,
+        display: searchKeyboardVisible ? "none" : "flex",
+      },
+    });
+  }, [insets.bottom, navigation, searchKeyboardVisible]);
+
+  useEffect(() => {
+    if (!searchKeyboardVisible) return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      setUrduKeyboardOpen(false);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [searchKeyboardVisible]);
+
+  useEffect(() => {
+    if (lang !== "ur") {
+      setUrduKeyboardOpen(false);
+      setRomanInputMode(false);
+    }
+  }, [lang]);
+
+  const toggleUrduInputMode = () => {
+    const useRoman = !romanInputMode;
+    searchInputRef.current?.blur();
+    Keyboard.dismiss();
+    setRomanInputMode(useRoman);
+    setUrduKeyboardOpen(!useRoman);
+    requestAnimationFrame(() => searchInputRef.current?.focus());
+  };
 
   const availableKalams = useMemo(
     () => kalams.filter((k) => availableInLang(k)),
     [availableInLang],
   );
 
-  const { results: searchResults, searched } = useSearch(search, scope);
+  const { results: searchResults, searched } = useSearch(search, scope, lang);
 
   const filtered = useMemo(
     () =>
@@ -178,8 +229,39 @@ export default function HomeScreen() {
             variant="header"
             value={search}
             onChangeText={setSearch}
-            placeholder="Search kalams or verses..."
+            placeholder={
+              lang === "ur"
+                ? "کلام یا اشعار تلاش کریں..."
+                : lang === "hi"
+                  ? "कलाम या शेर खोजें..."
+                  : lang === "en"
+                    ? "Search kalams or verses..."
+                    : "Search kalams or verses..."
+            }
+            lang={lang}
+            romanInput={romanInputMode}
+            selectionRef={searchSelectionRef}
+            inputRef={searchInputRef}
+            onFocus={() => {
+              if (lang === "ur" && !romanInputMode) setUrduKeyboardOpen(true);
+            }}
           />
+          {lang === "ur" ? (
+            <Pressable
+              onPress={toggleUrduInputMode}
+              hitSlop={8}
+              style={{ marginLeft: spacing.sm, paddingHorizontal: spacing.sm, height: 40, justifyContent: "center" }}
+              accessibilityRole="button"
+              accessibilityLabel={romanInputMode ? "Switch to Urdu keyboard" : "Switch to Roman input"}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
+                <MaterialCommunityIcons name="keyboard-outline" size={18} color={colors.goldLight} />
+                <Text style={{ color: colors.goldLight, fontSize: 12, fontWeight: "700" }}>
+                  {romanInputMode ? "اردو" : "Roman"}
+                </Text>
+              </View>
+            </Pressable>
+          ) : null}
         </View>
         {searched ? (
           <ScrollView
@@ -328,7 +410,7 @@ export default function HomeScreen() {
           ? "Filters, no content filter applied"
           : `Filters applied: ${CONTENT_FILTERS.find(({ key }) => key === contentFilter)?.label}`}
         onPress={() => setFilterSheetOpen(true)}
-        style={{ position: "absolute", right: spacing.lg, bottom: spacing.xl, borderRadius: borderRadius.full, elevation: 8, shadowColor: colors.black, shadowOpacity: 0.28, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } }}
+        style={{ position: "absolute", right: spacing.lg, bottom: urduKeyboardOpen ? 360 : spacing.xl, borderRadius: borderRadius.full, elevation: 8, shadowColor: colors.black, shadowOpacity: 0.28, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } }}
       >
         <View>
           <LinearGradient
@@ -379,6 +461,17 @@ export default function HomeScreen() {
           </View>
         </View>
       </Modal>
+      {lang === "ur" && urduKeyboardOpen ? (
+        <View style={{ position: "absolute", left: 0, right: 0, bottom: insets.bottom, zIndex: 20, elevation: 20 }}>
+          <UrduKeyboard
+            value={search}
+            selectionRef={searchSelectionRef}
+            inputRef={searchInputRef}
+            onChangeText={setSearch}
+            onClose={() => setUrduKeyboardOpen(false)}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }

@@ -1,6 +1,8 @@
 import { LangSwitcher } from "@/src/components/LangSwitcher";
+import { sharahLanguage } from "@/src/constants/languages";
 import { NastaliqText } from "@/src/components/NastaliqText";
-import { SearchBar } from "@/src/components/SearchBar";
+import { SearchBar, type SearchSelection } from "@/src/components/SearchBar";
+import { UrduKeyboard } from "@/src/components/UrduKeyboard";
 import { borderRadius, colors, spacing } from "@/src/constants/theme";
 import { FONT_NASTALIQ } from "@/src/constants/fonts";
 import { useLang } from "@/src/contexts/LangContext";
@@ -8,17 +10,23 @@ import { getToc, searchSharah } from "@/src/db/database";
 import type { BlockType, SearchResult, TocEntry } from "@/src/db/types";
 import { useSQLiteContext } from "expo-sqlite";
 import { LinearGradient } from "expo-linear-gradient";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigation } from "@react-navigation/native";
 import {
   ActivityIndicator,
+  BackHandler,
   FlatList,
   Image,
+  Keyboard,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import type { TextInput as TextInputType } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const BLOCK_LABEL: Record<BlockType, string> = {
   heading: "Heading",
@@ -32,8 +40,10 @@ const BLOCK_LABEL: Record<BlockType, string> = {
 export default function SharahScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
+  const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const { lang } = useLang();
-  const selectedBookLanguage = lang === "ur" ? "Urdu" : lang === "en" ? "English" : lang === "ro" ? "Roman Urdu" : "Hindi";
+  const selectedBookLanguage = sharahLanguage(lang);
   const { q } = useLocalSearchParams<{ q?: string }>();
 
   const [toc, setToc] = useState<TocEntry[]>([]);
@@ -41,8 +51,55 @@ export default function SharahScreen() {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [urduKeyboardOpen, setUrduKeyboardOpen] = useState(false);
+  const [romanInputMode, setRomanInputMode] = useState(false);
+  const searchInputRef = useRef<TextInputType | null>(null);
+  const searchSelectionRef = useRef<SearchSelection>({
+    start: (q ?? "").length,
+    end: (q ?? "").length,
+  });
+  const searchKeyboardVisible = lang === "ur" && urduKeyboardOpen;
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    navigation.setOptions({
+      tabBarStyle: {
+        backgroundColor: colors.surface,
+        borderTopWidth: 1,
+        borderTopColor: colors.gray200,
+        paddingTop: 4,
+        height: 60 + insets.bottom,
+        paddingBottom: insets.bottom,
+        display: searchKeyboardVisible ? "none" : "flex",
+      },
+    });
+  }, [insets.bottom, navigation, searchKeyboardVisible]);
+
+  useEffect(() => {
+    if (!searchKeyboardVisible) return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      setUrduKeyboardOpen(false);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [searchKeyboardVisible]);
+
+  useEffect(() => {
+    if (lang !== "ur") {
+      setUrduKeyboardOpen(false);
+      setRomanInputMode(false);
+    }
+  }, [lang]);
+
+  const toggleUrduInputMode = () => {
+    const useRoman = !romanInputMode;
+    searchInputRef.current?.blur();
+    Keyboard.dismiss();
+    setRomanInputMode(useRoman);
+    setUrduKeyboardOpen(!useRoman);
+    requestAnimationFrame(() => searchInputRef.current?.focus());
+  };
 
   useEffect(() => {
     let active = true;
@@ -142,13 +199,50 @@ export default function SharahScreen() {
         </View>
 
         {/* Search bar */}
-        <View style={styles.searchBar}>
-          <SearchBar
-            variant="header"
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Search in Sharahe Kalam..."
-          />
+        <View style={{ marginTop: spacing.md }}>
+          <View style={styles.searchBar}>
+            <View style={{ flex: 1 }}>
+              <SearchBar
+                variant="header"
+                value={search}
+                onChangeText={setSearch}
+                placeholder={
+                  lang === "ur"
+                    ? "شرحِ کلام میں تلاش کریں..."
+                    : lang === "hi"
+                      ? "शरह में खोजें..."
+                      : lang === "en"
+                        ? "Search in Sharahe Kalam..."
+                        : "Search in Sharahe Kalam..."
+                }
+                lang={lang}
+                romanInput={romanInputMode}
+                selectionRef={searchSelectionRef}
+                inputRef={searchInputRef}
+                onFocus={() => {
+                  if (lang === "ur" && !romanInputMode) setUrduKeyboardOpen(true);
+                }}
+              />
+            </View>
+          </View>
+          {lang === "ur" ? (
+            <View style={{ alignItems: "flex-end", marginTop: spacing.xs }}>
+              <Pressable
+                onPress={toggleUrduInputMode}
+                hitSlop={8}
+                style={{ paddingHorizontal: spacing.sm, minHeight: 36, justifyContent: "center" }}
+                accessibilityRole="button"
+                accessibilityLabel={romanInputMode ? "Switch to Urdu keyboard" : "Switch to Roman input"}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
+                  <MaterialCommunityIcons name="keyboard-outline" size={18} color={colors.goldLight} />
+                  <Text style={{ color: colors.goldLight, fontSize: 12, fontWeight: "700" }}>
+                    {romanInputMode ? "اردو" : "Roman"}
+                  </Text>
+                </View>
+              </Pressable>
+            </View>
+          ) : null}
         </View>
       </LinearGradient>
 
@@ -242,6 +336,17 @@ export default function SharahScreen() {
           )}
         />
       )}
+      {lang === "ur" && urduKeyboardOpen ? (
+        <View style={{ position: "absolute", left: 0, right: 0, bottom: insets.bottom, zIndex: 20, elevation: 20 }}>
+          <UrduKeyboard
+            value={search}
+            selectionRef={searchSelectionRef}
+            inputRef={searchInputRef}
+            onChangeText={setSearch}
+            onClose={() => setUrduKeyboardOpen(false)}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -309,7 +414,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: colors.primaryLight,
     borderRadius: borderRadius.md,
-    marginTop: spacing.md,
     paddingHorizontal: spacing.md,
   },
   searchIcon: {
