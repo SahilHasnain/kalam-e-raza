@@ -9,6 +9,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
+    "build:search-index": "node ./scripts/build-kalam-search-index.cjs",
+    "tools:hadith-links": "node ./tools/hadith-link-server.cjs",
     "tunnel": "expo start --tunnel",
     "build:dev": "eas build --platform android --profile development",
     "build:preview": "eas build --platform android --profile preview",

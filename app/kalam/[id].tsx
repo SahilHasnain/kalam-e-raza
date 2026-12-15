@@ -3,7 +3,7 @@ import { useFavorites } from "@/src/contexts/FavoritesContext";
 import { useLang } from "@/src/contexts/LangContext";
 import { kalams } from "@/src/data";
 import { getSharahSectionId } from "@/src/data/sharaheKalam";
-import { sharahLanguage } from "@/src/constants/languages";
+import { kalamVerses, sharahLanguage } from "@/src/constants/languages";
 import { SHARAH_VERSE_EXPLANATION_INDEX } from "@/src/data/sharahVerseMap";
 import { getBlocksBySectionNo, getSharahBookSlug } from "@/src/db/database";
 import { useKalamText } from "@/src/hooks/useKalamText";
@@ -81,7 +81,13 @@ export default function KalamDetailScreen() {
   );
 
   useEffect(() => {
-    if (activeSher === null || !kalam) return;
+    if (
+      activeSher === null ||
+      !Number.isInteger(activeSher) ||
+      activeSher < 0 ||
+      !kalam ||
+      activeSher >= kalamVerses(kalam, lang).length
+    ) return;
     const timer = setTimeout(() => {
       scrollRef.current?.scrollToIndex({
         index: activeSher,

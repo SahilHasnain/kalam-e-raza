@@ -1,6 +1,5 @@
-import { kalamTitle, kalamVerseLang, kalamVisibleInLang } from "@/src/constants/languages";
+import type { SQLiteDatabase } from "expo-sqlite";
 import { kalams } from "@/src/data";
-import { createRomanDictionaries, generatedRomanAlias, romanAliasForLine } from "@/src/search/aliases";
 import { normalizeText, phoneticNormalizeText } from "@/src/search/normalize";
 import type {
   KalamSearchHit,
@@ -11,160 +10,23 @@ import type {
   SearchScope,
   VerseSearchHit,
 } from "@/src/search/types";
-import type { Kalam, Lang, Sher } from "@/src/types";
+import type { Kalam, Lang } from "@/src/types";
 
-type SearchIndex = {
-  docs: SearchDoc[];
-  words: Map<string, number[]>;
-  trigrams: Map<string, number[]>;
-  kalamById: Map<string, Kalam>;
+type SearchDbRow = {
+  id: number;
+  kind: "kalam" | "verse";
+  kalamId: string;
+  verseIndex: number;
+  lang: Lang;
+  line: string;
+  companion: string | null;
+  norm: string;
+  aliasText: string | null;
+  aliasKind: SearchAlias["kind"] | null;
 };
 
 const EMPTY: SearchResults = { kalams: [], verses: [] };
-const LANGUAGES: Lang[] = ["ur", "hi", "ro", "en"];
-let cachedIndex: Promise<SearchIndex> | null = null;
-
-function addPosting(map: Map<string, number[]>, key: string, id: number): void {
-  const ids = map.get(key);
-  if (ids) ids.push(id);
-  else map.set(key, [id]);
-}
-
-function addIndexedText(text: string, id: number, words: Map<string, number[]>, trigrams: Map<string, number[]>): void {
-  const forms = new Set([normalizeText(text), phoneticNormalizeText(text)]);
-  for (const form of forms) {
-    for (const token of form.split(" ").filter(Boolean)) {
-      addPosting(words, token, id);
-      const chars = Array.from(token);
-      for (let offset = 0; offset <= chars.length - 3; offset += 1) {
-        addPosting(trigrams, chars.slice(offset, offset + 3).join(""), id);
-      }
-    }
-  }
-}
-
-function yieldToEventLoop(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
-
-async function buildIndex(): Promise<SearchIndex> {
-  const docs: SearchDoc[] = [];
-  const words = new Map<string, number[]>();
-  const trigrams = new Map<string, number[]>();
-  const kalamById = new Map<string, Kalam>();
-  const dictionaries = await createRomanDictionaries(kalams);
-
-  const addDoc = (doc: Omit<SearchDoc, "id">): void => {
-    const id = docs.length;
-    docs.push({ ...doc, id });
-    addIndexedText(doc.norm, id, words, trigrams);
-    doc.aliases?.forEach((alias) => addIndexedText(alias.text, id, words, trigrams));
-  };
-
-  for (let kalamIndex = 0; kalamIndex < kalams.length; kalamIndex += 1) {
-    const kalam = kalams[kalamIndex];
-    kalamById.set(kalam.id, kalam);
-
-    for (const lang of LANGUAGES) {
-      const title = kalamTitle(kalam, lang);
-      if (!title.trim()) continue;
-      const aliases: SearchAlias[] = kalam.titleRo?.trim() &&
-        normalizeText(title) !== normalizeText(kalam.titleRo)
-        ? [{ text: kalam.titleRo, kind: "roman" }]
-        : generatedRomanAlias(title, lang, dictionaries);
-      addDoc({
-        kind: "kalam",
-        kalamId: kalam.id,
-        verseIndex: -1,
-        lang,
-        line: title,
-        norm: normalizeText(title),
-        aliases: aliases.length ? aliases : undefined,
-      });
-    }
-
-    const verseSources: { lang: Lang; shers: Sher[] }[] = [
-      { lang: "ur", shers: kalam.versesUr ?? [] },
-      { lang: "ro", shers: kalam.versesRo ?? [] },
-      { lang: "en", shers: kalam.versesEn ?? [] },
-      { lang: "hi", shers: (kalam.versesHi ?? []).map((entry) => entry.hi) },
-    ];
-
-    for (const { lang, shers } of verseSources) {
-      shers.forEach((sher, verseIndex) => {
-        (["m1", "m2"] as const).forEach((part) => {
-          const line = sher[part];
-          if (!line?.trim()) return;
-          const aliases = romanAliasForLine(kalam, lang, verseIndex, part, line, dictionaries);
-          addDoc({
-            kind: "verse",
-            kalamId: kalam.id,
-            verseIndex,
-            lang,
-            line,
-            companion: sher[part === "m1" ? "m2" : "m1"],
-            norm: normalizeText(line),
-            aliases: aliases.length ? aliases : undefined,
-          });
-        });
-      });
-    }
-
-    if (kalamIndex % 2 === 1) await yieldToEventLoop();
-  }
-
-  return { docs, words, trigrams, kalamById };
-}
-
-function getIndex(): Promise<SearchIndex> {
-  if (!cachedIndex) {
-    cachedIndex = buildIndex().catch((error: unknown) => {
-      cachedIndex = null;
-      throw error;
-    });
-  }
-  return cachedIndex;
-}
-
-function docsForNormalizedTerm(term: string, index: SearchIndex): Set<number> {
-  const chars = Array.from(term);
-  if (chars.length >= 3) {
-    let result: Set<number> | null = null;
-    const seen = new Set<string>();
-    for (let offset = 0; offset <= chars.length - 3; offset += 1) {
-      const key = chars.slice(offset, offset + 3).join("");
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const posting = new Set<number>(index.trigrams.get(key) ?? []);
-      if (result === null) {
-        result = posting;
-      } else {
-        const intersection = new Set<number>();
-        result.forEach((id) => {
-          if (posting.has(id)) intersection.add(id);
-        });
-        result = intersection;
-      }
-      if (result.size === 0) break;
-    }
-    return result ?? new Set<number>();
-  }
-
-  const result = new Set<number>();
-  for (const [word, ids] of index.words) {
-    if (word.startsWith(term)) ids.forEach((id) => result.add(id));
-  }
-  return result;
-}
-
-function docsForTerm(term: string, index: SearchIndex): Set<number> {
-  const forms = new Set([term, phoneticNormalizeText(term)].filter(Boolean));
-  const result = new Set<number>();
-  for (const form of forms) {
-    docsForNormalizedTerm(form, index).forEach((id) => result.add(id));
-  }
-  return result;
-}
+const kalamById = new Map<string, Kalam>(kalams.map((kalam) => [kalam.id, kalam]));
 
 function textMatchesQuery(text: string, terms: string[], phoneticTerms: string[]): boolean {
   const normalized = normalizeText(text);
@@ -191,7 +53,13 @@ function scoreMatch(text: string, normalizedQuery: string, phoneticQuery: string
   return 100;
 }
 
-function evaluateDoc(doc: SearchDoc, terms: string[], phoneticTerms: string[], normalizedQuery: string, phoneticQuery: string): SearchMatch | null {
+function evaluateDoc(
+  doc: SearchDoc,
+  terms: string[],
+  phoneticTerms: string[],
+  normalizedQuery: string,
+  phoneticQuery: string,
+): SearchMatch | null {
   if (textMatchesQuery(doc.norm, terms, phoneticTerms)) {
     return { kind: "native", score: scoreMatch(doc.line, normalizedQuery, phoneticQuery) };
   }
@@ -212,7 +80,154 @@ function matchRank(match: SearchMatch): number {
   return match.kind === "native" ? 1 : 0;
 }
 
+function nextPrefix(prefix: string): string | null {
+  const characters = Array.from(prefix);
+  for (let index = characters.length - 1; index >= 0; index -= 1) {
+    const codePoint = characters[index].codePointAt(0);
+    if (codePoint !== undefined && codePoint < 0x10ffff) {
+      return characters
+        .slice(0, index)
+        .concat(String.fromCodePoint(codePoint + 1))
+        .join("");
+    }
+  }
+  return null;
+}
+
+async function wordCandidates(
+  db: SQLiteDatabase,
+  term: string,
+  lang: Lang,
+): Promise<Set<number>> {
+  const upperBound = nextPrefix(term);
+  const rows = upperBound
+    ? await db.getAllAsync<{ docId: number }>(
+        `SELECT w.doc_id AS docId
+         FROM search_word AS w
+         JOIN search_visibility AS v
+           ON v.doc_id = w.doc_id AND v.display_lang = ?
+         WHERE w.token >= ? AND w.token < ?`,
+        lang,
+        term,
+        upperBound,
+      )
+    : await db.getAllAsync<{ docId: number }>(
+        `SELECT w.doc_id AS docId
+         FROM search_word AS w
+         JOIN search_visibility AS v
+           ON v.doc_id = w.doc_id AND v.display_lang = ?
+         WHERE w.token >= ?`,
+        lang,
+        term,
+      );
+  return new Set(rows.map(({ docId }) => docId));
+}
+
+async function trigramCandidates(
+  db: SQLiteDatabase,
+  term: string,
+  lang: Lang,
+): Promise<Set<number>> {
+  const characters = Array.from(term);
+  const grams = [...new Set(
+    characters.slice(0, -2).map((_, index) => characters.slice(index, index + 3).join("")),
+  )];
+  let candidates: Set<number> | null = null;
+
+  for (let offset = 0; offset < grams.length; offset += 700) {
+    const batch = grams.slice(offset, offset + 700);
+    const placeholders = batch.map(() => "?").join(", ");
+    const rows = await db.getAllAsync<{ docId: number }>(
+      `SELECT t.doc_id AS docId
+       FROM search_trigram AS t
+       JOIN search_visibility AS v
+         ON v.doc_id = t.doc_id AND v.display_lang = ?
+       WHERE t.gram IN (${placeholders})
+       GROUP BY t.doc_id
+       HAVING COUNT(*) = ?`,
+      lang,
+      ...batch,
+      batch.length,
+    );
+    const batchCandidates = new Set(rows.map(({ docId }) => docId));
+    if (candidates === null) {
+      candidates = batchCandidates;
+    } else {
+      for (const id of candidates) {
+        if (!batchCandidates.has(id)) candidates.delete(id);
+      }
+    }
+    if (candidates.size === 0) break;
+  }
+
+  return candidates ?? new Set<number>();
+}
+
+async function candidatesForTerm(
+  db: SQLiteDatabase,
+  term: string,
+  lang: Lang,
+): Promise<Set<number>> {
+  const forms = new Set([term, phoneticNormalizeText(term)].filter(Boolean));
+  const candidates = new Set<number>();
+  for (const form of forms) {
+    const formCandidates = Array.from(form).length >= 3
+      ? await trigramCandidates(db, form, lang)
+      : await wordCandidates(db, form, lang);
+    formCandidates.forEach((id) => candidates.add(id));
+  }
+  return candidates;
+}
+
+async function loadDocuments(
+  db: SQLiteDatabase,
+  ids: number[],
+  lang: Lang,
+): Promise<SearchDoc[]> {
+  const docs = new Map<number, SearchDoc>();
+  for (let offset = 0; offset < ids.length; offset += 800) {
+    const batch = ids.slice(offset, offset + 800);
+    const placeholders = batch.map(() => "?").join(", ");
+    const rows = await db.getAllAsync<SearchDbRow>(
+      `SELECT d.id, d.kind, d.kalam_id AS kalamId, d.verse_index AS verseIndex,
+              d.lang, d.line, d.companion, d.norm,
+              a.text AS aliasText, a.kind AS aliasKind
+       FROM search_doc AS d
+       JOIN search_visibility AS v
+         ON v.doc_id = d.id AND v.display_lang = ?
+       LEFT JOIN search_alias AS a ON a.doc_id = d.id
+       WHERE d.id IN (${placeholders})
+       ORDER BY d.id, a.alias_index`,
+      lang,
+      ...batch,
+    );
+
+    for (const row of rows) {
+      let doc = docs.get(row.id);
+      if (!doc) {
+        doc = {
+          id: row.id,
+          kind: row.kind,
+          kalamId: row.kalamId,
+          verseIndex: row.verseIndex,
+          lang: row.lang,
+          line: row.line,
+          companion: row.companion ?? undefined,
+          norm: row.norm,
+        };
+        docs.set(row.id, doc);
+      }
+      if (row.aliasText && row.aliasKind) {
+        doc.aliases ??= [];
+        doc.aliases.push({ text: row.aliasText, kind: row.aliasKind });
+      }
+    }
+  }
+  return [...docs.values()];
+}
+
 export async function searchKalams(
+  db: SQLiteDatabase,
   query: string,
   scope: SearchScope = "all",
   lang: Lang = "ur",
@@ -220,26 +235,23 @@ export async function searchKalams(
 ): Promise<SearchResults> {
   const normalized = normalizeText(query);
   if (!normalized) return EMPTY;
-  const index = await getIndex();
-  if (!isCurrent()) return EMPTY;
   const terms = normalized.split(" ").filter(Boolean);
   const phoneticTerms = terms.map(phoneticNormalizeText);
   const phoneticQuery = phoneticNormalizeText(normalized);
-  let ids = docsForTerm(terms[0], index);
+
+  let ids = await candidatesForTerm(db, terms[0], lang);
   for (let termIndex = 1; termIndex < terms.length; termIndex += 1) {
-    const next = docsForTerm(terms[termIndex], index);
+    if (!isCurrent()) return EMPTY;
+    const next = await candidatesForTerm(db, terms[termIndex], lang);
     ids = new Set([...ids].filter((id) => next.has(id)));
     if (ids.size === 0) return EMPTY;
   }
+  if (!isCurrent() || ids.size === 0) return EMPTY;
 
-  const matchedDocs = [...ids]
-    .map((id) => index.docs[id])
-    .filter((doc): doc is SearchDoc => {
-      const kalam = index.kalamById.get(doc.kalamId);
-      if (!kalam || !kalamVisibleInLang(kalam, lang)) return false;
-      const renderedLang = doc.kind === "kalam" ? lang : kalamVerseLang(kalam, lang);
-      return doc.lang === renderedLang;
-    })
+  const docs = await loadDocuments(db, [...ids].sort((a, b) => a - b), lang);
+  if (!isCurrent()) return EMPTY;
+
+  const matchedDocs = docs
     .map((doc) => ({ doc, match: evaluateDoc(doc, terms, phoneticTerms, normalized, phoneticQuery) }))
     .filter((result): result is { doc: SearchDoc; match: SearchMatch } => result.match !== null);
 
@@ -256,7 +268,7 @@ export async function searchKalams(
   const addedKalams = new Set<string>();
 
   for (const { doc, match } of matchedDocs) {
-    const kalam = index.kalamById.get(doc.kalamId);
+    const kalam = kalamById.get(doc.kalamId);
     if (!kalam) continue;
 
     if (doc.kind === "kalam") {
