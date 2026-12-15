@@ -25,6 +25,14 @@ In the output, you'll find options to open the app in a
 
 You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
+## Kalam search index
+
+Home search uses a generated, read-only SQLite index separate from the Sharah database. After changing Kalam text or search normalization, run `npm run build:search-index` with Node.js 22.5 or newer and include the updated `assets/kalam-search-v1.db` and `src/search/databaseVersion.ts`.
+
+## Quran and Hadith verse links
+
+Run `npm run tools:hadith-links` with Node.js 22.12 or newer to open the local verse-link tool at `http://127.0.0.1:4173/`. It reads the sibling `islamic-knowledge/db/hadees_content.db` in read-only mode; set `HADITH_DB_PATH` if the database is elsewhere. The Hadith picker can filter searches by any enabled book, and numeric searches match exact Hadith numbers (including single-digit numbers). Per-verse notes and Hadith links are saved in browser storage; Hadith links are exported separately from Quran links.
+
 ## Get a fresh project
 
 When you're ready, run:

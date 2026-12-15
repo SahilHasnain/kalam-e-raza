@@ -2,7 +2,7 @@ import { KalamCard } from "@/src/components/KalamCard";
 import { LangSwitcher } from "@/src/components/LangSwitcher";
 import { NastaliqText } from "@/src/components/NastaliqText";
 import { SearchBar, type SearchSelection } from "@/src/components/SearchBar";
-import { SearchResultsList } from "@/src/components/SearchResultsList";
+import { SearchResultsPanel } from "@/src/components/SearchResultsPanel";
 import { borderRadius, colors, spacing } from "@/src/constants/theme";
 import { t } from "@/src/constants/translations";
 import { useLang } from "@/src/contexts/LangContext";
@@ -11,7 +11,6 @@ import { kalams } from "@/src/data";
 import { getSharahSectionId } from "@/src/data/sharaheKalam";
 import { naatRecitationMap, youtubeMap } from "@/src/data/youtube";
 import { useKalamText } from "@/src/hooks/useKalamText";
-import { useSearch } from "@/src/search/useSearch";
 import { useNavigation } from "@react-navigation/native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { SearchScope } from "@/src/search/types";
@@ -121,7 +120,7 @@ export default function HomeScreen() {
     [availableInLang],
   );
 
-  const { results: searchResults, searched } = useSearch(search, scope, lang);
+  const searched = Boolean(search.trim());
 
   const filtered = useMemo(
     () =>
@@ -136,24 +135,10 @@ export default function HomeScreen() {
     [filtered, contentFilter],
   );
 
-  const filteredSearchResults = useMemo(() => {
-    const allowed = (id: string) => {
-      const kalam = kalams.find((item) => item.id === id);
-      if (!kalam) return false;
-      return (
-        availableInLang(kalam) &&
-        (selectedCategory === "all" || kalam.category === selectedCategory) &&
-        matchesContentFilter(kalam.id, contentFilter)
-      );
-    };
-    return {
-      kalams: searchResults.kalams.filter((hit) => allowed(hit.id)),
-      verses: searchResults.verses.filter((hit) => allowed(hit.kalamId)),
-    };
-  }, [searchResults, availableInLang, selectedCategory, contentFilter]);
-
-  const hasSearchResults =
-    filteredSearchResults.kalams.length > 0 || filteredSearchResults.verses.length > 0;
+  const allowedKalamIds = useMemo(
+    () => new Set(filteredByContent.map((kalam) => kalam.id)),
+    [filteredByContent],
+  );
 
   const recentlyViewed = useMemo(
     () => recent
@@ -329,40 +314,7 @@ export default function HomeScreen() {
         </ScrollView>
       </LinearGradient>
 
-      {searched ? (
-        hasSearchResults ? (
-          <SearchResultsList
-            results={filteredSearchResults}
-            query={search}
-            scope={scope}
-            onKalamPress={(kalamId) => router.push(`/kalam/${kalamId}`)}
-            onVersePress={(kalamId, verseIndex, matches) =>
-              router.push({
-                pathname: "/kalam/[id]",
-                params: {
-                  id: kalamId,
-                  verse: String(verseIndex),
-                  matches: matches.join(","),
-                },
-              })
-            }
-            onSearchInSharah={() =>
-              router.push({ pathname: "/(tabs)/sharah", params: { q: search.trim() } })
-            }
-          />
-        ) : (
-          <View style={{ alignItems: "center", marginTop: 60, paddingHorizontal: spacing.xl }}>
-            <Text style={{ fontSize: 16, color: colors.gray500, textAlign: "center" }}>
-              No results for “{search.trim()}”
-            </Text>
-            <Pressable onPress={() => setSearch("")} hitSlop={8} style={{ marginTop: spacing.md }}>
-              <Text style={{ fontSize: 14, fontWeight: "600", color: colors.primary }}>
-                Clear search
-              </Text>
-            </Pressable>
-          </View>
-        )
-      ) : (
+      {!searched ? (
         <FlatList
           data={filteredByContent}
           keyExtractor={(item) => item.id}
@@ -402,7 +354,29 @@ export default function HomeScreen() {
             />
           )}
         />
-      )}
+      ) : null}
+
+      <SearchResultsPanel
+        query={search}
+        scope={scope}
+        lang={lang}
+        allowedKalamIds={allowedKalamIds}
+        onKalamPress={(kalamId) => router.push(`/kalam/${kalamId}`)}
+        onVersePress={(kalamId, verseIndex, matches) =>
+          router.push({
+            pathname: "/kalam/[id]",
+            params: {
+              id: kalamId,
+              verse: String(verseIndex),
+              matches: matches.join(","),
+            },
+          })
+        }
+        onSearchInSharah={() =>
+          router.push({ pathname: "/(tabs)/sharah", params: { q: search.trim() } })
+        }
+        onClear={() => setSearch("")}
+      />
 
       <Pressable
         accessibilityRole="button"
