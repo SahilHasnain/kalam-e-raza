@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sharah Roman Urdu to Hindi Editor</title>
+  <style>
+    :root{font:15px/1.5 system-ui,sans-serif;color:#202923;background:#f3f6f3}
+    *{box-sizing:border-box}
+    body{margin:0}
+    header{background:#173f2d;color:white;padding:18px max(16px,calc((100vw - 1200px)/2))}
+    h1{font-size:22px;margin:0}
+    header p{margin:5px 0;color:#dce9df}
+    main{max-width:1200px;margin:18px auto;padding:0 16px 36px}
+    button,input,select,textarea{font:inherit}
+    button,select,input{border:1px solid #c5d0c8;border-radius:7px;padding:8px 10px;background:white}
+    button{cursor:pointer}
+    button.primary{background:#176b48;color:white;border-color:#176b48}
+    button:disabled{opacity:.55;cursor:default}
+    .toolbar,.summary,.block{background:white;border:1px solid #dce5df;border-radius:10px;padding:12px}
+    .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+    .toolbar select{flex:1 1 320px;min-width:220px}
+    #filter{flex:1 1 200px;min-width:160px}
+    .summary{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+    .summary strong{color:#176b48}
+    #blocks{display:grid;gap:12px}
+    .block-head{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+    .block-head h2{font-size:15px;margin:0}
+    .meta,.hint{font-size:12px;color:#657168}
+    .columns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .columns section{min-width:0}
+    .columns h3{font-size:13px;margin:0 0 5px;color:#526058}
+    .source{min-height:110px;margin:0;padding:10px;border:1px solid #e0e7e1;border-radius:7px;background:#f8faf8;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.8 system-ui,sans-serif}
+    textarea{width:100%;min-height:110px;padding:9px;border:1px solid #c5d0c8;border-radius:7px;resize:vertical;font:17px/1.9 "Noto Sans Devanagari","Nirmala UI",sans-serif}
+    .empty{background:white;border:1px solid #dce5df;border-radius:10px;padding:28px;text-align:center;color:#657168}
+    .status{color:#526058;font-size:13px}
+    .error{color:#a12727}
+    @media(max-width:720px){.columns{grid-template-columns:1fr}header{padding:16px}main{margin-top:12px}.source,textarea{min-height:84px}}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Sharah Roman Urdu → Hindi Translation Editor</h1>
+    <p>Translate the read-only Roman Urdu source block by block. Drafts are saved in this browser; export JSON regularly to back them up.</p>
+  </header>
+  <main>
+    <div class="toolbar">
+      <label for="section-select">Section</label>
+      <select id="section-select" disabled><option>Loading source…</option></select>
+      <input id="filter" type="search" placeholder="Filter blocks in this section" disabled>
+      <button id="import-button" type="button" disabled>Import translations</button>
+      <input id="import-file" type="file" accept="application/json" hidden>
+      <button id="export-button" type="button" class="primary" disabled>Export Hindi JSON</button>
+    </div>
+    <div id="storage-status" class="status" role="status">Hindi drafts save to this browser as you edit.</div>
+    <div id="summary" class="summary">Loading Roman Urdu source from the local Sharah database…</div>
+    <div id="blocks"></div>
+  </main>
+  <script>
+    const STORAGE_KEY = "sharah-roman-urdu-hindi-translations-v1";
+    const sectionSelect = document.querySelector("#section-select");
+    const filterInput = document.querySelector("#filter");
+    const summary = document.querySelector("#summary");
+    const storageStatus = document.querySelector("#storage-status");
+    const blocksElement = document.querySelector("#blocks");
+    const importFile = document.querySelector("#import-file");
+    let sourceBook = null;
+    let sections = [];
+    let translations = {};
+
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[character]);
+    }
+
+    function translationKey(sectionNo, sequenceNo) {
+      return `${sectionNo}:${sequenceNo}`;
+    }
+
+    function currentSection() {
+      return sections.find((section) => section.sectionNo === Number(sectionSelect.value));
+    }
+
+    function completedCount(section) {
+      return section.blocks.filter((block) =>
+        (translations[translationKey(section.sectionNo, block.sequenceNo)] || "").trim(),
+      ).length;
+    }
+
+    function updateSummary() {
+      const section = currentSection();
+      if (!section) return;
+      const totalCompleted = sections.reduce((total, item) => total + completedCount(item), 0);
+      const totalBlocks = sections.reduce((total, item) => total + item.blocks.length, 0);
+      summary.innerHTML =
+        `<span>Section ${section.sectionNo}: <strong>${completedCount(section)} / ${section.blocks.length}</strong> blocks translated</span>` +
+        `<span class="hint">Overall: ${totalCompleted} / ${totalBlocks} blocks · Hindi drafts remain separate from the source database.</span>`;
+    }
+
+    function saveDrafts() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(translations));
+        storageStatus.className = "status";
+        storageStatus.textContent = "Hindi draft saved in this browser.";
+        return true;
+      } catch (error) {
+        console.error("Could not save Hindi translation drafts", error);
+        storageStatus.className = "status error";
+        storageStatus.textContent = "Could not save drafts to browser storage. Export your work now.";
+        return false;
+      }
+    }
+
+    function renderSection() {
+      const section = currentSection();
+      if (!section) return;
+      const query = filterInput.value.trim().toLocaleLowerCase();
+      const blocks = section.blocks.filter((block) => {
+        const draft = translations[translationKey(section.sectionNo, block.sequenceNo)] || "";
+        return !query || `${block.blockType} ${block.text} ${draft}`.toLocaleLowerCase().includes(query);
+      });
+
+      blocksElement.innerHTML = blocks.map((block) => {
+        const key = translationKey(section.sectionNo, block.sequenceNo);
+        const page = block.printedPage ? `Printed page ${block.printedPage}` : `PDF page ${block.pdfPage}`;
+        return `<article class="block">
+          <div class="block-head">
+            <h2>Block ${block.sequenceNo} · ${escapeHtml(block.blockType)}</h2>
+            <span class="meta">Section ${section.sectionNo} · ${escapeHtml(page)}</span>
+          </div>
+          <div class="columns">
+            <section><h3>Roman Urdu source</h3><pre class="source" lang="ur-Latn">${escapeHtml(block.text)}</pre></section>
+            <section><h3>Hindi translation</h3><textarea data-translation="${key}" lang="hi" aria-label="Hindi translation for section ${section.sectionNo}, block ${block.sequenceNo}" placeholder="Type the Hindi translation…">${escapeHtml(translations[key] || "")}</textarea></section>
+          </div>
+        </article>`;
+      }).join("") || '<div class="empty">No source blocks match this filter.</div>';
+
+      blocksElement.querySelectorAll("[data-translation]").forEach((textarea) => {
+        textarea.addEventListener("input", () => {
+          const value = textarea.value;
+          if (value) translations[textarea.dataset.translation] = value;
+          else delete translations[textarea.dataset.translation];
+          saveDrafts();
+          updateSummary();
+        });
+      });
+      updateSummary();
+    }
+
+    function populateSections() {
+      sectionSelect.innerHTML = sections.map((section) =>
+        `<option value="${section.sectionNo}">Section ${section.sectionNo} · ${escapeHtml(section.title)}</option>`,
+      ).join("");
+      sectionSelect.disabled = false;
+      filterInput.disabled = false;
+      document.querySelector("#import-button").disabled = false;
+      document.querySelector("#export-button").disabled = false;
+      renderSection();
+    }
+
+    function exportTranslations() {
+      const entries = sections.flatMap((section) => section.blocks.map((block) => ({
+        sectionNo: section.sectionNo,
+        sectionTitle: section.title,
+        sequenceNo: block.sequenceNo,
+        blockType: block.blockType,
+        pdfPage: block.pdfPage,
+        printedPage: block.printedPage,
+        sourceText: block.text,
+        hindiText: translations[translationKey(section.sectionNo, block.sequenceNo)] || "",
+      })));
+      const output = {
+        schemaVersion: 1,
+        sourceBook,
+        targetLanguage: "Hindi",
+        exportedAt: new Date().toISOString(),
+        entries,
+      };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(output, null, 2)], {
+        type: "application/json",
+      }));
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "sharahe-kalaame-raza-hindi-translations.json";
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function importTranslations(file) {
+      const imported = JSON.parse(await file.text());
+      if (imported.schemaVersion !== 1 ||
+          imported.sourceBook?.slug !== sourceBook.slug ||
+          imported.targetLanguage !== "Hindi" ||
+          !Array.isArray(imported.entries)) {
+        throw new Error("This is not a supported Hindi export for this Sharah source.");
+      }
+      const knownKeys = new Set(sections.flatMap((section) =>
+        section.blocks.map((block) => translationKey(section.sectionNo, block.sequenceNo)),
+      ));
+      const nextTranslations = {};
+      let ignored = 0;
+      for (const entry of imported.entries) {
+        const key = translationKey(Number(entry.sectionNo), Number(entry.sequenceNo));
+        if (!knownKeys.has(key) || typeof entry.hindiText !== "string") {
+          ignored++;
+          continue;
+        }
+        if (entry.hindiText) nextTranslations[key] = entry.hindiText;
+      }
+      if (Object.keys(translations).length &&
+          !confirm("Importing replaces the Hindi drafts currently saved in this browser. Continue?")) {
+        return;
+      }
+      translations = nextTranslations;
+      if (!saveDrafts()) return;
+      renderSection();
+      storageStatus.textContent = `Imported ${Object.keys(translations).length} translations${ignored ? `; ignored ${ignored} invalid entries` : ""}.`;
+    }
+
+    document.querySelector("#section-select").addEventListener("change", renderSection);
+    filterInput.addEventListener("input", renderSection);
+    document.querySelector("#export-button").addEventListener("click", exportTranslations);
+    document.querySelector("#import-button").addEventListener("click", () => importFile.click());
+    importFile.addEventListener("change", async () => {
+      const file = importFile.files[0];
+      if (!file) return;
+      try {
+        await importTranslations(file);
+      } catch (error) {
+        console.error("Could not import Hindi translations", error);
+        storageStatus.className = "status error";
+        storageStatus.textContent = error instanceof Error ? error.message : "Could not import this file.";
+      } finally {
+        importFile.value = "";
+      }
+    });
+
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed) &&
+            Object.values(parsed).every((value) => typeof value === "string")) translations = parsed;
+        else throw new Error("Saved Hindi drafts have an unexpected format.");
+      }
+    } catch (error) {
+      console.error("Could not load Hindi translation drafts", error);
+      storageStatus.className = "status error";
+      storageStatus.textContent = "Could not load saved drafts from browser storage. Import a previous export or continue and export regularly.";
+    }
+
+    fetch("/api/sharah/sections")
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || `Source request failed (${response.status}).`);
+        sourceBook = result.book;
+        sections = result.sections;
+        if (!Array.isArray(sections) || sections.length === 0) {
+          throw new Error("The Roman Urdu source has no sections.");
+        }
+        populateSections();
+      })
+      .catch((error) => {
+        console.error("Could not load Roman Urdu Sharah source", error);
+        blocksElement.innerHTML = `<div class="empty error">${escapeHtml(error instanceof Error ? error.message : "Could not load the source database.")}</div>`;
+      });
+  </script>
+</body>
+</html>
