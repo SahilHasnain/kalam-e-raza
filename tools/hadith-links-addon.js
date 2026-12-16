@@ -19,6 +19,10 @@
   hadithPanel.className = "quran-panel";
   hadithPanel.innerHTML = `
     <h2>Choose Hadith for <span id="target-hadith-verse"></span></h2>
+    <div class="picker-actions">
+      <button type="button" class="secondary" data-scroll-hadith-verse>Scroll to verse</button>
+      <button type="button" class="secondary" data-link-quran-from-hadith>Link Quran ayat to this verse</button>
+    </div>
     <p>Searches the local read-only Hadith database by Arabic or Urdu text, book, chapter, or number.</p>
     <select id="hadith-book" aria-label="Filter Hadith by book">
       <option value="">All books</option>
@@ -28,6 +32,19 @@
     <div id="hadith-results" class="quran-results"></div>
   `;
   quranPanel.after(hadithPanel);
+
+  quranPanel.addEventListener("click", (event) => {
+    if (event.target.closest("[data-link-hadith-from-quran]")) {
+      openHadithPicker(targetVerse);
+    }
+  });
+  hadithPanel.addEventListener("click", (event) => {
+    if (event.target.closest("[data-scroll-hadith-verse]")) {
+      scrollToVerse(hadithVerseNo);
+    } else if (event.target.closest("[data-link-quran-from-hadith]")) {
+      openPicker(hadithVerseNo);
+    }
+  });
 
   const style = document.createElement("style");
   style.textContent = `
@@ -152,7 +169,11 @@
         if (!persistHadithLinks()) return;
         renderKalam();
         document.querySelector("#hadith-results").innerHTML =
-          `<div class="empty">Linked ${esc(hadith.bookName || "Hadith")} · ${esc(hadith.hadithNo || hadith.id)} to verse ${hadithVerseNo}.</div>`;
+          `<div class="empty">Linked ${esc(hadith.bookName || "Hadith")} · ${esc(hadith.hadithNo || hadith.id)} to verse ${hadithVerseNo}.</div>
+          <div class="picker-actions">
+            <button type="button" class="secondary" data-link-quran-from-hadith>Link Quran ayat to verse ${hadithVerseNo}</button>
+            <button type="button" class="secondary" data-scroll-hadith-verse>Scroll to verse</button>
+          </div>`;
       };
     });
   }

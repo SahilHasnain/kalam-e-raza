@@ -33,6 +33,10 @@ Home search uses a generated, read-only SQLite index separate from the Sharah da
 
 Run `npm run tools:hadith-links` with Node.js 22.12 or newer to open the local verse-link tool at `http://127.0.0.1:4173/`. It reads the sibling `islamic-knowledge/db/hadees_content.db` in read-only mode; set `HADITH_DB_PATH` if the database is elsewhere. The Hadith picker can filter searches by any enabled book, and numeric searches match exact Hadith numbers (including single-digit numbers). Per-verse notes and Hadith links are saved in browser storage; Hadith links are exported separately from Quran links.
 
+## Sharah Hindi translation editor
+
+Run `npm run tools:sharah-hindi` with Node.js 22.12 or newer, then open `http://127.0.0.1:4174/`. The editor reads the Roman Urdu Sharahe Kalaame Raza from the bundled SQLite database in read-only mode. Hindi drafts are saved in browser storage and can be imported or exported as a separate JSON file; the source database is never modified.
+
 ## Get a fresh project
 
 When you're ready, run:

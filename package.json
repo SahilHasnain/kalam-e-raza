@@ -11,6 +11,7 @@
     "lint": "expo lint",
     "build:search-index": "node ./scripts/build-kalam-search-index.cjs",
     "tools:hadith-links": "node ./tools/hadith-link-server.cjs",
+    "tools:sharah-hindi": "node ./tools/sharah-hindi-translation-server.cjs",
     "tunnel": "expo start --tunnel",
     "build:dev": "node init && eas build --platform android --profile development",
     "build:preview": "node init && eas build --platform android --profile preview",

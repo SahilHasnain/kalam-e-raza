@@ -56,25 +56,22 @@ let verses = [];
 
 function flush() {
   if (heading && verses.length >= 3) {
-    if (verses[0] === heading) verses.shift();
-    if (verses.length >= 3) {
-      const hash = crypto.createHash("md5").update(heading).digest("hex").slice(0, 8);
-      kalams.push({
-        id: `kalam-${hash}`,
-        poetId: "alahazrat",
-        poetName: "امام احمد رضا خان",
-        poetNameRo: "Imam Ahmed Raza Khan",
-        poetNameEn: "Imam Ahmed Raza Khan",
-        titleUr: heading,
-        titleRo: "",
-        titleHi: "",
-        titleEn: "",
-        versesUr: verses,
-        versesRo: [],
-        versesHi: [],
-        versesEn: [],
-      });
-    }
+    const hash = crypto.createHash("md5").update(heading).digest("hex").slice(0, 8);
+    kalams.push({
+      id: `kalam-${hash}`,
+      poetId: "alahazrat",
+      poetName: "امام احمد رضا خان",
+      poetNameRo: "Imam Ahmed Raza Khan",
+      poetNameEn: "Imam Ahmed Raza Khan",
+      titleUr: heading,
+      titleRo: "",
+      titleHi: "",
+      titleEn: "",
+      versesUr: verses,
+      versesRo: [],
+      versesHi: [],
+      versesEn: [],
+    });
   }
   heading = "";
   verses = [];
