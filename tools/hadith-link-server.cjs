@@ -13,6 +13,10 @@ const databasePath = path.resolve(
   process.env.HADITH_DB_PATH ||
     path.join(toolsDirectory, "..", "..", "islamic-knowledge", "db", "hadees_content.db"),
 );
+const sahihBukhariDatabasePath = path.resolve(
+  process.env.SAHIH_BUKHARI_DB_PATH ||
+    path.join(toolsDirectory, "..", "..", "islamic-knowledge", "db", "sahih_bukhari_enve.db"),
+);
 const port = Number(process.env.HADITH_LINK_PORT || 4173);
 const staticFiles = new Map([
   ["/naghmat-e-raza-quran-links.html", "naghmat-e-raza-quran-links.html"],
@@ -31,6 +35,11 @@ if (!fs.existsSync(databasePath)) {
     `Hadith database not found at ${databasePath}. Set HADITH_DB_PATH to its location.`,
   );
 }
+if (!fs.existsSync(sahihBukhariDatabasePath)) {
+  throw new Error(
+    `Sahih Bukhari database not found at ${sahihBukhariDatabasePath}. Set SAHIH_BUKHARI_DB_PATH to its location.`,
+  );
+}
 
 const db = new DatabaseSync(databasePath, { readOnly: true });
 const hadithBooks = db.prepare(`
@@ -43,8 +52,44 @@ const hadithBooks = db.prepare(`
   GROUP BY book_id, book_name
   ORDER BY CAST(book_id AS INTEGER)
 `).all();
-const totalHadiths = hadithBooks.reduce((total, book) => total + book.totalHadiths, 0);
-const availableBookIds = new Set(hadithBooks.map((book) => String(book.bookId)));
+const SAHIH_BUKHARI_BOOK_ID = "sahih-bukhari-enve";
+const sahihBukhariDb = new DatabaseSync(sahihBukhariDatabasePath, { readOnly: true });
+const sahihBukhariRows = sahihBukhariDb.prepare(`
+  SELECT
+    id,
+    hadith_no AS hadithNo,
+    hex(urdu) AS urduHex,
+    hex(roman_urdu) AS romanUrduHex
+  FROM hadith
+  ORDER BY hadith_no
+`).all().map((row) => ({
+  ...row,
+  id: `sahih-bukhari-enve:${row.id}`,
+  bookId: SAHIH_BUKHARI_BOOK_ID,
+  hadithNo: String(row.hadithNo),
+  title: "",
+  arabic: "",
+  translation: Buffer.from(row.urduHex, "hex").toString("utf8"),
+  romanUrdu: row.romanUrduHex ? Buffer.from(row.romanUrduHex, "hex").toString("utf8") : "",
+  reference: `Sahih Bukhari Hadith ${row.hadithNo}`,
+  bookName: "Sahih Bukhari Urdu & Roman",
+  volumeNumber: "",
+  chapterName: "",
+  narratorName: "",
+  sourceDatabase: "sahih_bukhari_enve.db",
+}));
+const sahihBukhariBook = {
+  bookId: SAHIH_BUKHARI_BOOK_ID,
+  bookName: "Sahih Bukhari Urdu & Roman",
+  totalHadiths: sahihBukhariRows.length,
+};
+const allHadithBooks = [...hadithBooks, sahihBukhariBook];
+const totalHadiths = allHadithBooks.reduce((total, book) => total + book.totalHadiths, 0);
+const availableBookIds = new Set(allHadithBooks.map((book) => String(book.bookId)));
+const sahihBukhariSearchRows = sahihBukhariRows.map((row) => ({
+  ...row,
+  searchText: `${row.hadithNo} ${row.translation} ${row.romanUrdu}`.toLocaleLowerCase(),
+}));
 const searchHadiths = db.prepare(`
   SELECT
     rowid AS id,
@@ -146,7 +191,7 @@ const server = http.createServer((request, response) => {
       sendJson(response, 400, { error: "The selected Hadith book is not available." });
       return;
     }
-    const selectedBook = hadithBooks.find((book) => String(book.bookId) === bookId);
+    const selectedBook = allHadithBooks.find((book) => String(book.bookId) === bookId);
     const resultCount = selectedBook ? selectedBook.totalHadiths : totalHadiths;
     if (query.length < 2 && !isHadithNumber) {
       sendJson(response, 200, { results: [], totalHadiths: resultCount });
@@ -162,11 +207,31 @@ const server = http.createServer((request, response) => {
       ? Math.min(60, Math.max(1, Math.floor(requestedLimit)))
       : 30;
     try {
-      const results = isHadithNumber
-        ? searchHadithNumber.all(query, selectedBook?.bookId ?? null, selectedBook?.bookId ?? null, limit)
-        : selectedBook
-          ? searchHadithsInBook.all(buildMatchQuery(query), selectedBook.bookId, limit)
-          : searchHadiths.all(buildMatchQuery(query), limit);
+      let results;
+      if (selectedBook?.bookId === SAHIH_BUKHARI_BOOK_ID) {
+        results = sahihBukhariSearchRows
+          .filter((row) => isHadithNumber
+            ? row.hadithNo === query
+            : query.toLocaleLowerCase().split(/\s+/).every((term) => row.searchText.includes(term)))
+          .slice(0, limit);
+      } else {
+        const primaryResults = isHadithNumber
+          ? searchHadithNumber.all(query, selectedBook?.bookId ?? null, selectedBook?.bookId ?? null, limit)
+          : selectedBook
+            ? searchHadithsInBook.all(buildMatchQuery(query), selectedBook.bookId, limit)
+            : searchHadiths.all(buildMatchQuery(query), limit);
+        const sahihBukhariResults = (!selectedBook || selectedBook.bookId === SAHIH_BUKHARI_BOOK_ID)
+          ? sahihBukhariSearchRows
+            .filter((row) => isHadithNumber
+              ? row.hadithNo === query
+              : query.toLocaleLowerCase().split(/\s+/).every((term) => row.searchText.includes(term)))
+            .slice(0, limit)
+          : [];
+        results = [
+          ...primaryResults.map((row) => ({ ...row, sourceDatabase: "hadees_content.db" })),
+          ...sahihBukhariResults,
+        ].slice(0, limit);
+      }
       sendJson(response, 200, { results, totalHadiths: resultCount });
     } catch (error) {
       console.error("Hadith full-text search failed", error);
@@ -176,7 +241,7 @@ const server = http.createServer((request, response) => {
   }
 
   if (url.pathname === "/api/hadith/books") {
-    sendJson(response, 200, { books: hadithBooks });
+    sendJson(response, 200, { books: allHadithBooks });
     return;
   }
 
@@ -206,6 +271,7 @@ server.listen(port, "127.0.0.1", () => {
 function closeServer() {
   server.close(() => {
     db.close();
+    sahihBukhariDb.close();
     process.exit(0);
   });
 }

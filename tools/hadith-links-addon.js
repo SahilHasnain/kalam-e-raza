@@ -50,9 +50,10 @@
   style.textContent = `
     .hadith-linked-ref{border-color:#b7d2bd}
     .hadith-linked-ref .hadith-summary{font-size:12px;color:#24563a}
-    .hadith-arabic{direction:rtl;text-align:right;font:21px/1.9 serif;margin-top:8px}
-    .hadith-translation{text-align:right;white-space:pre-wrap;color:#394a40;margin:6px 0}
-    .hadith-actions{display:flex;justify-content:flex-end;margin-top:8px}
+     .hadith-arabic{direction:rtl;text-align:right;font:21px/1.9 serif;margin-top:8px}
+     .hadith-translation{text-align:right;white-space:pre-wrap;color:#394a40;margin:6px 0}
+     .hadith-roman{white-space:pre-wrap;color:#526158;margin:6px 0}
+     .hadith-actions{display:flex;justify-content:flex-end;margin-top:8px}
   `;
   document.head.appendChild(style);
 
@@ -151,9 +152,10 @@
       return `<article class="qresult">
         <div class="qref">${esc(metadata || `Hadith record ${hadith.id}`)}</div>
         ${hadith.narratorName ? `<div class="small">${esc(hadith.narratorName)}</div>` : ""}
-        ${arabic ? `<div class="hadith-arabic">${esc(arabic)}</div>` : ""}
-        ${hadith.translation ? `<div class="hadith-translation" dir="auto">${esc(hadith.translation)}</div>` : ""}
-        ${hadith.reference ? `<div class="small">${esc(hadith.reference)}</div>` : ""}
+         ${arabic ? `<div class="hadith-arabic">${esc(arabic)}</div>` : ""}
+         ${hadith.translation ? `<div class="hadith-translation" dir="auto">${esc(hadith.translation)}</div>` : ""}
+         ${hadith.romanUrdu ? `<div class="hadith-roman" dir="auto">${esc(hadith.romanUrdu)}</div>` : ""}
+         ${hadith.reference ? `<div class="small">${esc(hadith.reference)}</div>` : ""}
         <button type="button" data-select-hadith="${index}">Link this Hadith</button>
       </article>`;
     }).join("") || '<div class="empty">No matching Hadith records.</div>';
@@ -287,7 +289,7 @@
         kalamVerseNo: verseNo,
         hadithId: hadith.id,
         ...hadith,
-        sourceDatabase: "hadees_content.db",
+        sourceDatabase: hadith.sourceDatabase || "hadees_content.db",
       }));
     });
     const anchor = document.createElement("a");
