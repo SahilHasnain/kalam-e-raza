@@ -2,12 +2,11 @@ import type { Kalam, Lang } from "@/src/types";
 
 /**
  * Maps a UI language to the language of the Sharah books stored in the app
- * database. There is no Hindi commentary in the database yet, so Hindi falls
- * back to Roman Urdu (Latin script, readable to Hindi readers).
+ * database. Hindi has its own Devanagari commentary in the bundled library.
  */
 const SHARAH_LANGUAGE: Record<Lang, string> = {
   ur: "Urdu",
-  hi: "Roman Urdu",
+  hi: "Hindi",
   ro: "Roman Urdu",
   en: "English",
 };

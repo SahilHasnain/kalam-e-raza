@@ -53,7 +53,11 @@ export default function SharahReaderScreen() {
 
   const isUrdu = info?.bookLanguage === "Urdu";
   const isEnglish = info?.bookLanguage === "English";
-  const rendered = useMemo(() => buildRenderedBlocks(blocks, isUrdu), [blocks, isUrdu]);
+  const isHindi = info?.bookLanguage === "Hindi";
+  const rendered = useMemo(
+    () => buildRenderedBlocks(blocks, isUrdu, isHindi),
+    [blocks, isUrdu, isHindi],
+  );
 
   if (!loading && !info) {
     return (
@@ -124,7 +128,7 @@ export default function SharahReaderScreen() {
 
           <View style={styles.blocks}>
             {rendered.map((group, gi) => (
-              <GroupRenderer key={gi} group={group} isUrdu={isUrdu} isEnglish={isEnglish} />
+              <GroupRenderer key={gi} group={group} isUrdu={isUrdu} isEnglish={isEnglish} isHindi={isHindi} />
             ))}
           </View>
 
@@ -135,7 +139,17 @@ export default function SharahReaderScreen() {
   );
 }
 
-function GroupRenderer({ group, isUrdu, isEnglish }: { group: RenderedBlock; isUrdu: boolean; isEnglish: boolean }) {
+function GroupRenderer({
+  group,
+  isUrdu,
+  isEnglish,
+  isHindi,
+}: {
+  group: RenderedBlock;
+  isUrdu: boolean;
+  isEnglish: boolean;
+  isHindi: boolean;
+}) {
   if (group.kind === "verse") {
     return (
       <View style={styles.verseCard}>
@@ -164,16 +178,20 @@ function GroupRenderer({ group, isUrdu, isEnglish }: { group: RenderedBlock; isU
       <View style={styles.glossaryCard}>
         <View style={styles.glossaryHeader}>
           <View style={styles.glossaryDot} />
-          <Text style={styles.glossaryTitle}>{isUrdu ? "مشکل الفاظ" : "Difficult words"}</Text>
+          {isHindi ? (
+            <NastaliqText style={styles.glossaryTitle}>मुश्किल अल्फ़ाज़</NastaliqText>
+          ) : (
+            <Text style={styles.glossaryTitle}>{isUrdu ? "مشکل الفاظ" : "Difficult words"}</Text>
+          )}
           <View style={styles.glossaryDot} />
         </View>
         {group.items.length > 0 && (
           <View style={styles.glossaryItems}>
             {group.items.map((item, li) => (
               <View key={li} style={styles.glossaryRow}>
-                <Text style={styles.glossaryTerm}>{item.term}</Text>
+                <NastaliqText style={styles.glossaryTerm}>{item.term}</NastaliqText>
                 <Text style={styles.glossaryEqual}> = </Text>
-                <Text style={styles.glossaryMeaning}>{item.meaning}</Text>
+                <NastaliqText style={styles.glossaryMeaning}>{item.meaning}</NastaliqText>
               </View>
             ))}
           </View>
@@ -196,7 +214,11 @@ function GroupRenderer({ group, isUrdu, isEnglish }: { group: RenderedBlock; isU
   return (
     <View style={styles.explanationCard}>
       <View style={styles.explanationHeader}>
-        <Text style={styles.explanationLabel}>{isUrdu ? "شرح" : isEnglish ? "Meaning" : "Meaning"}</Text>
+        {isHindi ? (
+          <NastaliqText style={styles.explanationLabel}>मफ़हूम</NastaliqText>
+        ) : (
+          <Text style={styles.explanationLabel}>{isUrdu ? "شرح" : isEnglish ? "Meaning" : "Meaning"}</Text>
+        )}
       </View>
       <NastaliqText style={[styles.explanationText, isUrdu && styles.explanationUrduText]}>
         {group.body}
@@ -205,7 +227,7 @@ function GroupRenderer({ group, isUrdu, isEnglish }: { group: RenderedBlock; isU
   );
 }
 
-function buildRenderedBlocks(blocks: BlockRow[], isUrdu: boolean): RenderedBlock[] {
+function buildRenderedBlocks(blocks: BlockRow[], isUrdu: boolean, isHindi: boolean): RenderedBlock[] {
   const groups: RenderedBlock[] = [];
   for (const block of blocks) {
     if (block.blockType === "heading") continue;
@@ -222,6 +244,7 @@ function buildRenderedBlocks(blocks: BlockRow[], isUrdu: boolean): RenderedBlock
     }
 
     if (block.blockType === "poem_ro") {
+      if (isHindi) continue;
       const last = groups[groups.length - 1];
       if (last?.kind === "verse") last.romanLines = block.text.split("\n");
       continue;
@@ -271,7 +294,7 @@ function extractExplanation(text: string, isUrdu: boolean): string {
     return lines.join("\n").trim();
   }
   const first = lines[0]?.trim() ?? "";
-  if (/^mafhoom\s*[:\-]*\s*$/i.test(first)) {
+  if (/^mafhoom\s*[:-]*\s*$/i.test(first) || /^मफ़हूम\s*:?-?\s*$/u.test(first)) {
     return lines.slice(1).join("\n").trim();
   }
   return text.trim();

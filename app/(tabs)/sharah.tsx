@@ -4,7 +4,7 @@ import { NastaliqText } from "@/src/components/NastaliqText";
 import { SearchBar, type SearchSelection } from "@/src/components/SearchBar";
 import { UrduKeyboard } from "@/src/components/UrduKeyboard";
 import { borderRadius, colors, spacing } from "@/src/constants/theme";
-import { FONT_NASTALIQ } from "@/src/constants/fonts";
+import { FONT_DEVANAGARI, FONT_NASTALIQ } from "@/src/constants/fonts";
 import { useLang } from "@/src/contexts/LangContext";
 import { getToc, searchSharah } from "@/src/db/database";
 import type { BlockType, SearchResult, TocEntry } from "@/src/db/types";
@@ -192,7 +192,7 @@ export default function SharahScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.headerTitle}>Sharah Library</Text>
-              <Text style={styles.headerSubtitle}>Roman Urdu, Urdu & English commentary</Text>
+              <Text style={styles.headerSubtitle}>Hindi, Roman Urdu, Urdu & English commentary</Text>
             </View>
           </View>
           <LangSwitcher />
@@ -280,11 +280,17 @@ export default function SharahScreen() {
             >
               <View style={styles.searchCardHeader}>
                 <View style={styles.typePill}>
-                  <Text style={styles.typePillText}>
-                    {item.bookSlug === "irfane-bakhshish" && item.blockType === "explanation"
-                      ? "شرح"
-                      : BLOCK_LABEL[item.blockType]}
-                  </Text>
+                  {item.bookLanguage === "Hindi" && item.blockType === "explanation" ? (
+                    <NastaliqText style={styles.typePillText}>मफ़हूम</NastaliqText>
+                  ) : item.bookLanguage === "Hindi" && item.blockType === "glossary_item" ? (
+                    <NastaliqText style={styles.typePillText}>मुश्किल अल्फ़ाज़</NastaliqText>
+                  ) : (
+                    <Text style={styles.typePillText}>
+                      {item.bookSlug === "irfane-bakhshish" && item.blockType === "explanation"
+                        ? "شرح"
+                        : BLOCK_LABEL[item.blockType]}
+                    </Text>
+                  )}
                 </View>
                 <Text style={styles.sectionTag}>{item.bookLanguage}</Text>
               </View>
@@ -292,7 +298,11 @@ export default function SharahScreen() {
                 {sectionTitles.get(`${item.bookSlug}:${item.sectionNo}`)}
               </NastaliqText>
               <View style={styles.snippetWrap}>
-                <Text style={[styles.snippetText, item.bookLanguage === "Urdu" && styles.urduSnippetText]}>
+                <Text style={[
+                  styles.snippetText,
+                  item.bookLanguage === "Urdu" && styles.urduSnippetText,
+                  item.bookLanguage === "Hindi" && styles.hindiSnippetText,
+                ]}>
                   {renderSnippet(item.snippet)}
                 </Text>
               </View>
@@ -562,6 +572,10 @@ const styles = StyleSheet.create({
     textAlign: "right",
     fontFamily: FONT_NASTALIQ,
     lineHeight: 34,
+  },
+  hindiSnippetText: {
+    fontFamily: FONT_DEVANAGARI,
+    lineHeight: 28,
   },
   snippetHighlight: {
     color: colors.goldLight,

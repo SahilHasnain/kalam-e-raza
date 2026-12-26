@@ -35,7 +35,9 @@ Run `npm run tools:hadith-links` with Node.js 22.12 or newer to open the local v
 
 ## Sharah Hindi translation editor
 
-Run `npm run tools:sharah-hindi` with Node.js 22.12 or newer, then open `http://127.0.0.1:4174/`. The editor reads the Roman Urdu Sharahe Kalaame Raza from the bundled SQLite database in read-only mode. Hindi drafts are saved in browser storage and can be imported or exported as a separate JSON file; the source database is never modified.
+Run `npm run tools:sharah-hindi` with Node.js 22.12 or newer, then open `http://127.0.0.1:4174/`. The editor reads the Roman Urdu Sharahe Kalaame Raza from the bundled SQLite database in read-only mode. Hindi drafts are saved in browser storage and can be imported or exported as a separate JSON file; the source database is never modified by the editor.
+
+To import an exported Hindi translation JSON into the bundled Sharah database as the Hindi edition, run `python scripts/sync_sharah_hindi.py` (optionally with `--source <json>` or `--dry-run`). The Hindi edition contains only Devanagari Hindi content, with no Roman Urdu verse context.
 
 ## Get a fresh project
 

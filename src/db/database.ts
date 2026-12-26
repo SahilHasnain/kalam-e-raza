@@ -4,7 +4,7 @@ import type { BlockRow, Book, SearchResult, SectionInfo, TocEntry } from "./type
 
 // Content ships in the bundled asset; a versioned filename seeds the expanded library
 // for existing installs without replacing or mutating their previous local database.
-export const DB_NAME = "kalam-e-raza-library-v5.db";
+export const DB_NAME = "kalam-e-raza-library-v6.db";
 
 export async function initSharahDatabase(db: SQLiteDatabase): Promise<void> {
   await db.execAsync("PRAGMA journal_mode = WAL;");
@@ -52,17 +52,23 @@ export async function getSharahBookSlug(
   preferredLanguage: string,
 ): Promise<string | null> {
   const fallbackLanguages = preferredLanguage === "English"
-    ? ["Roman Urdu", "Urdu"]
+    ? ["Roman Urdu", "Urdu", "Hindi"]
     : preferredLanguage === "Roman Urdu"
-      ? ["English", "Urdu"]
-      : ["Roman Urdu", "English"];
+      ? ["English", "Hindi", "Urdu"]
+      : preferredLanguage === "Hindi"
+        ? ["Roman Urdu", "English", "Urdu"]
+        : ["Roman Urdu", "English"];
   const languagePriority = [preferredLanguage, ...fallbackLanguages];
   const rows = await db.getAllAsync<{ slug: string; language: string | null }>(
     `SELECT bk.slug, bk.language
        FROM section s
        JOIN book bk ON bk.id = s.book_id
       WHERE s.section_no = ?
-        AND bk.slug IN ('sharahe-kalaame-raza-roman-urdu', 'sharahe-kalaame-raza-english')`,
+        AND bk.slug IN (
+          'sharahe-kalaame-raza-roman-urdu',
+          'sharahe-kalaame-raza-english',
+          'sharahe-kalaame-raza-hindi'
+        )`,
     [sectionNo],
   );
   for (const language of languagePriority) {

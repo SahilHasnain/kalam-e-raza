@@ -164,7 +164,7 @@ export default function KalamDetailScreen() {
       if (isUrdu) {
         while (lines.length > 0 && /^\s*(?:شرح|تشریح|تشریع)\s*[:：]?\s*$/u.test(lines[0])) lines.shift();
         setSharahText(lines.join("\n").trim());
-      } else if (/^mafhoom\s*[:-]*\s*$/i.test(lines[0]?.trim() ?? "")) {
+      } else if (/^(?:mafhoom\s*[:-]*|मफ़हूम\s*:?-?)\s*$/iu.test(lines[0]?.trim() ?? "")) {
         setSharahText(lines.slice(1).join("\n").trim());
       } else {
         setSharahText(block.text.trim());
@@ -527,7 +527,7 @@ export default function KalamDetailScreen() {
             <ScrollView style={styles.sharahSheetScroll} contentContainerStyle={styles.sharahSheetContent}>
               {sharahText ? (
                 <>
-                  <Text style={styles.sharahSheetText}>{sharahText}</Text>
+                  <NastaliqText style={styles.sharahSheetText}>{sharahText}</NastaliqText>
                 </>
               ) : (
                 <Text style={styles.sharahUnavailable}>A separate Sharah passage is not available for this verse.</Text>
