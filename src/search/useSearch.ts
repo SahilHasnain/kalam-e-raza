@@ -9,15 +9,19 @@ const EMPTY: SearchResults = { kalams: [], verses: [] };
 export function useSearch(query: string, scope: SearchScope, lang: Lang) {
   const db = useSQLiteContext();
   const [results, setResults] = useState<SearchResults>(EMPTY);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const q = query.trim();
     if (!q) {
       setResults(EMPTY);
+      setLoading(false);
       return;
     }
 
     let active = true;
+    setResults(EMPTY);
+    setLoading(true);
     const timer = setTimeout(() => {
       searchKalams(db, q, scope, lang, () => active)
         .then((nextResults) => {
@@ -25,6 +29,9 @@ export function useSearch(query: string, scope: SearchScope, lang: Lang) {
         })
         .catch((error: unknown) => {
           if (active) console.error("Search query failed", error);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
         });
     }, 250);
     return () => {
@@ -33,5 +40,5 @@ export function useSearch(query: string, scope: SearchScope, lang: Lang) {
     };
   }, [db, query, scope, lang]);
 
-  return { results, searched: Boolean(query.trim()) };
+  return { results, searched: Boolean(query.trim()), loading };
 }

@@ -140,6 +140,11 @@ export default function HomeScreen() {
     [filteredByContent],
   );
 
+  const searchAllowedKalamIds = useMemo(
+    () => new Set(availableKalams.filter((kalam) => matchesContentFilter(kalam.id, contentFilter)).map((kalam) => kalam.id)),
+    [availableKalams, contentFilter],
+  );
+
   const recentlyViewed = useMemo(
     () => recent
       .map((id) => availableKalams.find((kalam) => kalam.id === id))
@@ -284,34 +289,36 @@ export default function HomeScreen() {
             {`${availableKalams.length} Kalams · ${t.langName[uiLang]}`}
           </Text>
         )}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: spacing.sm, marginTop: spacing.md }}
-        >
-          {(["all", "naat", "manqabat", "salaam"] as const).map((category) => {
-            const isSelected = selectedCategory === category;
-            const label = CATEGORY_LABELS[category];
-            return (
-              <Pressable
-                key={category}
-                onPress={() => setSelectedCategory(category)}
-                style={{
-                  borderRadius: borderRadius.full,
-                  borderWidth: 1,
-                  borderColor: isSelected ? colors.gold : colors.surfaceRaised,
-                  backgroundColor: isSelected ? colors.gold : colors.surfaceRaised,
-                  paddingHorizontal: spacing.md,
-                  paddingVertical: spacing.xs,
-                }}
-              >
-                <Text style={{ color: isSelected ? colors.primaryDark : colors.ivory, fontSize: 12, fontWeight: "700" }}>
-                  {label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        {!searched ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: spacing.sm, marginTop: spacing.md }}
+          >
+            {(["all", "naat", "manqabat", "salaam"] as const).map((category) => {
+              const isSelected = selectedCategory === category;
+              const label = CATEGORY_LABELS[category];
+              return (
+                <Pressable
+                  key={category}
+                  onPress={() => setSelectedCategory(category)}
+                  style={{
+                    borderRadius: borderRadius.full,
+                    borderWidth: 1,
+                    borderColor: isSelected ? colors.gold : colors.surfaceRaised,
+                    backgroundColor: isSelected ? colors.gold : colors.surfaceRaised,
+                    paddingHorizontal: spacing.md,
+                    paddingVertical: spacing.xs,
+                  }}
+                >
+                  <Text style={{ color: isSelected ? colors.primaryDark : colors.ivory, fontSize: 12, fontWeight: "700" }}>
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
       </LinearGradient>
 
       {!searched ? (
@@ -360,7 +367,7 @@ export default function HomeScreen() {
         query={search}
         scope={scope}
         lang={lang}
-        allowedKalamIds={allowedKalamIds}
+        allowedKalamIds={searched ? searchAllowedKalamIds : allowedKalamIds}
         onKalamPress={(kalamId) => router.push(`/kalam/${kalamId}`)}
         onVersePress={(kalamId, verseIndex, matches) =>
           router.push({

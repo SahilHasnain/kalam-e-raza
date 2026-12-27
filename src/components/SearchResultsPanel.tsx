@@ -3,7 +3,7 @@ import { colors, spacing } from "@/src/constants/theme";
 import { KALAM_SEARCH_DB_NAME, KALAM_SEARCH_SCHEMA_VERSION } from "@/src/search/databaseVersion";
 import { SQLiteProvider, type SQLiteDatabase } from "expo-sqlite";
 import { createContext, useContext, useMemo } from "react";
-import { Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { useSearch } from "@/src/search/useSearch";
 import type { SearchScope } from "@/src/search/types";
 import type { Lang } from "@/src/types";
@@ -56,7 +56,7 @@ function SearchResultsContent() {
     onSearchInSharah,
     onClear,
   } = props;
-  const { results, searched } = useSearch(query, scope, lang);
+  const { results, searched, loading } = useSearch(query, scope, lang);
   const filteredResults = useMemo(
     () => ({
       kalams: results.kalams.filter((hit) => allowedKalamIds.has(hit.id)),
@@ -67,6 +67,16 @@ function SearchResultsContent() {
   const hasResults = filteredResults.kalams.length > 0 || filteredResults.verses.length > 0;
 
   if (!searched) return null;
+  if (loading) {
+    return (
+      <View style={{ alignItems: "center", marginTop: 60, paddingHorizontal: spacing.xl }}>
+        <ActivityIndicator size="large" color={colors.gold} />
+        <Text style={{ fontSize: 14, color: colors.gray500, marginTop: spacing.md }}>
+          Searching...
+        </Text>
+      </View>
+    );
+  }
   if (hasResults) {
     return (
       <SearchResultsList

@@ -3,6 +3,8 @@ import { useFavorites } from "@/src/contexts/FavoritesContext";
 import { useLang } from "@/src/contexts/LangContext";
 import { kalams } from "@/src/data";
 import { getSharahSectionId } from "@/src/data/sharaheKalam";
+import { getVerseReferences, hasVerseReferences } from "@/src/data/verseReferences";
+import type { HadithVerseLink, QuranVerseLink } from "@/src/data/verseReferences";
 import { kalamVerses, sharahLanguage } from "@/src/constants/languages";
 import { SHARAH_VERSE_EXPLANATION_INDEX } from "@/src/data/sharahVerseMap";
 import { getBlocksBySectionNo, getSharahBookSlug } from "@/src/db/database";
@@ -53,6 +55,8 @@ export default function KalamDetailScreen() {
   const [sharahLoading, setSharahLoading] = useState(false);
   const [sharahText, setSharahText] = useState("");
   const [sharahVerseNo, setSharahVerseNo] = useState<number | null>(null);
+  const [refsVerseNo, setRefsVerseNo] = useState<number | null>(null);
+  const [refTab, setRefTab] = useState<"quran" | "hadith">("quran");
   const [reportOpen, setReportOpen] = useState(false);
   const [reportCategory, setReportCategory] = useState<KalamCategory | null>(null);
   const [reportNote, setReportNote] = useState("");
@@ -128,6 +132,15 @@ export default function KalamDetailScreen() {
       : videoParts;
   const sharahSectionId = getSharahSectionId(kalam.id);
   const sharahVerseIndexes = SHARAH_VERSE_EXPLANATION_INDEX[kalam.id] ?? [];
+  const activeReferences = refsVerseNo === null ? null : getVerseReferences(kalam.id, refsVerseNo);
+  const activeReferenceVerse = refsVerseNo === null ? null : shes[refsVerseNo - 1] ?? null;
+  const refTabs: ("quran" | "hadith")[] = activeReferences
+    ? [
+        ...(activeReferences.quran.length > 0 ? ["quran" as const] : []),
+        ...(activeReferences.hadith.length > 0 ? ["hadith" as const] : []),
+      ]
+    : [];
+  const activeRefTab = refTabs.includes(refTab) ? refTab : refTabs[0];
   const categories: KalamCategory[] = ["naat", "manqabat", "salaam"];
 
   const stepMatch = (delta: number) => {
@@ -203,9 +216,6 @@ export default function KalamDetailScreen() {
                   <NastaliqText style={[styles.title, textIsRtl && { writingDirection: "rtl" }]}>
                     {title(kalam)}
                   </NastaliqText>
-                  {kalam.titleRo && kalam.titleRo !== title(kalam) && lang !== "ro" && lang !== "en" && (
-                    <Text style={styles.titleRoman}>{kalam.titleRo}</Text>
-                  )}
                 </View>
 
                 <Pressable onPress={() => toggleFavorite(kalam.id)} hitSlop={12}>
@@ -288,6 +298,21 @@ export default function KalamDetailScreen() {
                         style={styles.copyVerseButton}
                       >
                         <Ionicons name="book-outline" size={16} color={colors.goldLight} />
+                      </Pressable>
+                    )}
+                    {hasVerseReferences(kalam.id, si + 1) && (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open Quran and Hadith references for verse ${si + 1}`}
+                        hitSlop={8}
+                        onPress={() => {
+                          const refs = getVerseReferences(kalam.id, si + 1);
+                          setRefTab(refs.quran.length > 0 ? "quran" : "hadith");
+                          setRefsVerseNo(si + 1);
+                        }}
+                        style={styles.copyVerseButton}
+                      >
+                        <Ionicons name="link-outline" size={16} color={colors.goldLight} />
                       </Pressable>
                     )}
                   </View>
@@ -513,7 +538,9 @@ export default function KalamDetailScreen() {
           <View style={styles.sharahSheetHeader}>
             <View>
               <Text style={styles.sharahSheetTitle}>Sharah · Verse {sharahVerseNo ?? ""}</Text>
-              <Text style={styles.sharahSheetSubtitle}>{kalam.titleRo}</Text>
+              <NastaliqText compact isRtl={textIsRtl} style={styles.sharahSheetSubtitle}>
+                {title(kalam)}
+              </NastaliqText>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Close Sharah" onPress={() => setSharahOpen(false)} hitSlop={10}>
               <Ionicons name="close-circle" size={27} color={colors.gray500} />
@@ -534,6 +561,70 @@ export default function KalamDetailScreen() {
               )}
             </ScrollView>
           )}
+        </View>
+      </Modal>
+
+      {/* Universal Quran & Hadith References Bottom Sheet */}
+      <Modal
+        visible={refsVerseNo !== null && activeReferences !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setRefsVerseNo(null)}
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setRefsVerseNo(null)} />
+        <View style={styles.refSheetContainer}>
+          <View style={styles.sheetHandle}>
+            <View style={styles.sheetHandleBar} />
+          </View>
+          <View style={styles.sharahSheetHeader}>
+            <View>
+              <Text style={styles.sharahSheetTitle}>References · Verse {refsVerseNo ?? ""}</Text>
+              <NastaliqText compact isRtl={textIsRtl} style={styles.sharahSheetSubtitle}>
+                {title(kalam)}
+              </NastaliqText>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close References" onPress={() => setRefsVerseNo(null)} hitSlop={10}>
+              <Ionicons name="close-circle" size={27} color={colors.gray500} />
+            </Pressable>
+          </View>
+          {activeReferenceVerse && (
+            <View style={styles.refVersePreview}>
+              <NastaliqText style={styles.refVerseLine}>{activeReferenceVerse.m1}</NastaliqText>
+              {activeReferenceVerse.m2 ? (
+                <NastaliqText style={styles.refVerseLine}>{activeReferenceVerse.m2}</NastaliqText>
+              ) : null}
+            </View>
+          )}
+          <View style={styles.refTabs}>
+            {refTabs.map((tab) => {
+              const active = activeRefTab === tab;
+              const count = tab === "quran"
+                ? activeReferences?.quran.length ?? 0
+                : activeReferences?.hadith.length ?? 0;
+              return (
+                <Pressable
+                  key={tab}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setRefTab(tab)}
+                  style={[styles.partTab, active && styles.partTabActive]}
+                >
+                  <Text style={[styles.partTabText, active && styles.partTabTextActive]}>
+                    {tab === "quran" ? "Quran" : "Hadith"} ({count})
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <ScrollView style={styles.sharahSheetScroll} contentContainerStyle={styles.sharahSheetContent}>
+            {activeRefTab === "quran"
+              ? activeReferences?.quran.map((ref) => (
+                  <QuranReferenceCard key={ref.ayatId} reference={ref} />
+                ))
+              : activeReferences?.hadith.map((ref) => (
+                  <HadithReferenceCard key={ref.hadithId} hadith={ref} />
+                ))}
+          </ScrollView>
         </View>
       </Modal>
 
@@ -604,6 +695,42 @@ export default function KalamDetailScreen() {
           </Pressable>
         </View>
       </Modal>
+    </View>
+  );
+}
+
+function QuranReferenceCard({ reference }: { reference: QuranVerseLink }) {
+  return (
+    <View style={styles.refCard}>
+      <Text style={styles.refCardMeta}>
+        {reference.surahRoman} {reference.quranReference} · {reference.translationSource}
+      </Text>
+      <NastaliqText arabic style={styles.refArabic}>{reference.arabicText}</NastaliqText>
+      <Text style={styles.refTranslation}>{reference.englishTranslation}</Text>
+    </View>
+  );
+}
+
+function HadithReferenceCard({ hadith }: { hadith: HadithVerseLink }) {
+  const source = [hadith.bookName, hadith.chapterName].filter(Boolean).join(" · ");
+  const number = [
+    hadith.volumeNumber ? `Vol. ${hadith.volumeNumber}` : "",
+    hadith.hadithNo ? `Hadith ${hadith.hadithNo}` : "",
+  ].filter(Boolean).join(" · ");
+  return (
+    <View style={styles.refCard}>
+      <View style={styles.hadithStrip}>
+        {number ? <Text style={styles.hadithStripNumber}>{number}</Text> : null}
+        {source ? (
+          <NastaliqText compact numberOfLines={2} style={styles.hadithStripSource}>
+            {source}
+          </NastaliqText>
+        ) : !number ? (
+          <Text style={styles.hadithStripNumber}>Hadith record {hadith.hadithId}</Text>
+        ) : null}
+      </View>
+      <NastaliqText arabic style={styles.refArabic}>{hadith.arabic}</NastaliqText>
+      <NastaliqText style={styles.refTranslationUrdu}>{hadith.translation}</NastaliqText>
     </View>
   );
 }
@@ -704,14 +831,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 0.5,
     paddingHorizontal: spacing.md,
-  },
-  titleRoman: {
-    fontSize: 15,
-    color: colors.primaryDark,
-    textAlign: "center",
-    marginTop: spacing.sm,
-    fontWeight: "500",
-    letterSpacing: 0.3,
   },
   titleRow: {
     flexDirection: "row",
@@ -1089,10 +1208,23 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     paddingBottom: 34,
   },
+  refSheetContainer: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    maxHeight: "85%",
+    minHeight: 260,
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingBottom: 34,
+  },
   sharahSheetHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    flexShrink: 0,
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,
     borderBottomWidth: 1,
@@ -1110,6 +1242,7 @@ const styles = StyleSheet.create({
   },
   sharahSheetScroll: {
     flexShrink: 1,
+    minHeight: 0,
   },
   sharahSheetContent: {
     padding: spacing.lg,
@@ -1132,8 +1265,93 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  refVersePreview: {
+    flexShrink: 0,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: borderRadius.md,
+    backgroundColor: colors.surfaceRaised,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.gold,
+  },
+  refTabs: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexShrink: 0,
+    paddingHorizontal: spacing.lg,
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  refVerseLine: {
+    color: colors.gray700,
+    fontSize: 14,
+    lineHeight: 26,
+    textAlign: "center",
+  },
+  refCard: {
+    backgroundColor: colors.cream,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: colors.gray200,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  refCardMeta: {
+    color: colors.gray500,
+    fontSize: 12,
+    lineHeight: 20,
+    marginBottom: spacing.sm,
+  },
+  hadithStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    backgroundColor: colors.creamDark,
+    borderRadius: borderRadius.sm,
+    borderWidth: 1,
+    borderColor: colors.gray200,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    marginBottom: spacing.md,
+  },
+  hadithStripNumber: {
+    color: colors.gray500,
+    fontSize: 11,
+    fontWeight: "600",
+    flexShrink: 0,
+  },
+  hadithStripSource: {
+    color: colors.gray600,
+    fontSize: 12,
+    textAlign: "right",
+    flexShrink: 1,
+  },
+  refArabic: {
+    color: colors.ink,
+    fontSize: 19,
+    lineHeight: 34,
+    textAlign: "right",
+    paddingBottom: spacing.sm,
+    marginBottom: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.gray200,
+  },
+  refTranslation: {
+    color: colors.gray700,
+    fontSize: 14,
+    lineHeight: 22,
+  },
+  refTranslationUrdu: {
+    color: colors.gray700,
+    fontSize: 15,
+    textAlign: "right",
+  },
   sheetHandle: {
     alignItems: "center",
+    flexShrink: 0,
     paddingVertical: spacing.md,
   },
   sheetHandleBar: {

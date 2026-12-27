@@ -8,12 +8,15 @@ import { RecentProvider } from "@/src/contexts/RecentContext";
 import { DB_NAME, initSharahDatabase } from "@/src/db/database";
 import { useFonts as useNastaliqFonts, NotoNastaliqUrdu_400Regular } from "@expo-google-fonts/noto-nastaliq-urdu";
 import { useFonts as useDevanagariFonts, NotoSansDevanagari_400Regular } from "@expo-google-fonts/noto-sans-devanagari";
+import { useFonts } from "expo-font";
+import { FONT_ARABIC, fontConfig } from "@/src/constants/fonts";
 
 export default function RootLayout() {
   const [nastaliqLoaded] = useNastaliqFonts({ NotoNastaliqUrdu_400Regular });
   const [devanagariLoaded] = useDevanagariFonts({ NotoSansDevanagari_400Regular });
+  const [arabicLoaded] = useFonts({ [FONT_ARABIC]: fontConfig[FONT_ARABIC] });
 
-  if (!nastaliqLoaded || !devanagariLoaded) return null;
+  if (!nastaliqLoaded || !devanagariLoaded || !arabicLoaded) return null;
 
   return (
     <SQLiteProvider
