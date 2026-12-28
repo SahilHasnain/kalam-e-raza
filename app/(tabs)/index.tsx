@@ -379,9 +379,6 @@ export default function HomeScreen() {
             },
           })
         }
-        onSearchInSharah={() =>
-          router.push({ pathname: "/(tabs)/sharah", params: { q: search.trim() } })
-        }
         onClear={() => setSearch("")}
       />
 

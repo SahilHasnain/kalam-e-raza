@@ -12,7 +12,6 @@ type Props = {
   scope: SearchScope;
   onKalamPress: (id: string) => void;
   onVersePress: (kalamId: string, verseIndex: number, matches: number[]) => void;
-  onSearchInSharah: () => void;
 };
 
 export function SearchResultsList({
@@ -21,7 +20,6 @@ export function SearchResultsList({
   scope,
   onKalamPress,
   onVersePress,
-  onSearchInSharah,
 }: Props) {
   const matchesByKalam = new Map<string, number[]>();
   for (const hit of results.verses) {
@@ -59,9 +57,6 @@ export function SearchResultsList({
         </View>
       ) : null}
 
-      <Pressable onPress={onSearchInSharah} hitSlop={8} style={styles.sharahLink}>
-        <Text style={styles.sharahLinkText}>Search “{query.trim()}” in Sharah →</Text>
-      </Pressable>
     </ScrollView>
   );
 }
@@ -231,14 +226,5 @@ const styles = StyleSheet.create({
     color: colors.goldLight,
     fontSize: 11,
     fontWeight: "700",
-  },
-  sharahLink: {
-    alignSelf: "center",
-    paddingVertical: spacing.md,
-  },
-  sharahLinkText: {
-    color: colors.goldLight,
-    fontSize: 13,
-    fontWeight: "600",
   },
 });

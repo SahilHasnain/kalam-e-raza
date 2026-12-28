@@ -15,7 +15,6 @@ type Props = {
   allowedKalamIds: Set<string>;
   onKalamPress: (kalamId: string) => void;
   onVersePress: (kalamId: string, verseIndex: number, matches: number[]) => void;
-  onSearchInSharah: () => void;
   onClear: () => void;
 };
 
@@ -53,7 +52,6 @@ function SearchResultsContent() {
     allowedKalamIds,
     onKalamPress,
     onVersePress,
-    onSearchInSharah,
     onClear,
   } = props;
   const { results, searched, loading } = useSearch(query, scope, lang);
@@ -85,7 +83,6 @@ function SearchResultsContent() {
         scope={scope}
         onKalamPress={onKalamPress}
         onVersePress={onVersePress}
-        onSearchInSharah={onSearchInSharah}
       />
     );
   }

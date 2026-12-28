@@ -95,7 +95,7 @@ export default function KalamDetailScreen() {
     const timer = setTimeout(() => {
       scrollRef.current?.scrollToIndex({
         index: activeSher,
-        animated: true,
+        animated: false,
         viewPosition: 0.1,
         viewOffset: 120,
       });
@@ -199,8 +199,13 @@ export default function KalamDetailScreen() {
         showsVerticalScrollIndicator={false}
         initialNumToRender={8}
         maxToRenderPerBatch={6}
-        updateCellsBatchingPeriod={40}
         windowSize={7}
+        initialScrollIndex={activeSher ?? undefined}
+        getItemLayout={(_, index) => ({
+          length: 180,
+          offset: 180 * index,
+          index,
+        })}
         ListHeaderComponent={
           <View>
             {/* Title Section with Ornamental Design */}
@@ -393,7 +398,7 @@ export default function KalamDetailScreen() {
             scrollRetryIndex.current = null;
             scrollRef.current?.scrollToIndex({
               index,
-              animated: true,
+              animated: false,
               viewPosition: 0.1,
               viewOffset: 120,
             });
